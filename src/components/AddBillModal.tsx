@@ -25,7 +25,7 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
 
   const [provider, setProvider] = useState('');
   const [amount, setAmount] = useState('');
-  const [billCurrency, setBillCurrency] = useState(currency);
+  const [billCurrency, setBillCurrency] = useState<string>(currency);
   const [dueDate, setDueDate] = useState('');
   const [category, setCategory] = useState('other');
   const [note, setNote] = useState('');
