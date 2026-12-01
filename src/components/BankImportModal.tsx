@@ -122,17 +122,6 @@ export function BankImportModal({ open, onClose, onImport }: BankImportModalProp
     return analyzeImport(rows);
   }, [phase, rows]);
 
-  if (!open) return null;
-
-  const selectedCount = rows.filter((r) => r.selected).length;
-  const totalAmount = rows.filter((r) => r.selected).reduce((s, r) => s + r.amount, 0);
-  const allSelected = rows.length > 0 && rows.every((r) => r.selected);
-  if (!open) return null;
-
-  const selectedCount = rows.filter((r) => r.selected).length;
-  const totalAmount = rows.filter((r) => r.selected).reduce((s, r) => s + r.amount, 0);
-  const allSelected = rows.length > 0 && rows.every((r) => r.selected);
-
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col animate-slide-up rounded-t-3xl bg-white shadow-2xl dark:bg-gray-900 sm:rounded-2xl">
