@@ -49,6 +49,12 @@ export function BankImportModal({ open, onClose, onImport }: BankImportModalProp
     setExpandedRow(null);
   }, []);
 
+  // IMPORTANT: every hook (including useMemo) must be called BEFORE any early return.
+  const analysis = useMemo<ImportAnalysis | null>(() => {
+    if (phase !== 'analysis') return null;
+    return analyzeImport(rows);
+  }, [phase, rows]);
+
   function handleClose() {
     reset();
     onClose();
@@ -111,17 +117,7 @@ export function BankImportModal({ open, onClose, onImport }: BankImportModalProp
     handleClose();
   }
 
-  if (!open) return null;
-
-  const selectedCount = rows.filter((r) => r.selected).length;
-  const totalAmount = rows.filter((r) => r.selected).reduce((s, r) => s + r.amount, 0);
-  const allSelected = rows.length > 0 && rows.every((r) => r.selected);
-
-  const analysis = useMemo<ImportAnalysis | null>(() => {
-    if (phase !== 'analysis') return null;
-    return analyzeImport(rows);
-  }, [phase, rows]);
-
+  // Early return goes AFTER all hooks.
   if (!open) return null;
 
   const selectedCount = rows.filter((r) => r.selected).length;
