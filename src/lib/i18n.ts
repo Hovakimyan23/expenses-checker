@@ -59,7 +59,7 @@ export type TranslationKey =
   | 'noUpcomingBillsHint' | 'totalDueIn14Days' | 'budgetAfterPayments'
   | 'markPaid' | 'paid' | 'unpaid' | 'dueIn' | 'dueToday' | 'overdue'
   | 'daysShort' | 'billText' | 'billTextPlaceholder' | 'parse' | 'parsing'
-  | 'parseFailed' | 'saveBill' | 'billSaved' | 'billForm' | 'provider'
+  | 'parseFailed' | 'parseNotConfigured' | 'saveBill' | 'billSaved' | 'billForm' | 'provider'
   | 'dueDate' | 'billNote' | 'checkParsedFields' | 'paidMarked';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
@@ -261,6 +261,7 @@ export const translations: Translations = {
     parse: 'Parse',
     parsing: 'Parsing…',
     parseFailed: 'Could not parse the bill. Check the fields manually and save.',
+    parseNotConfigured: 'Automatic parsing is not set up yet — please fill in the fields manually.',
     saveBill: 'Save Bill',
     billSaved: 'Bill saved.',
     billForm: 'New Bill',
@@ -466,6 +467,7 @@ export const translations: Translations = {
     parse: 'Разобрать',
     parsing: 'Разбираем…',
     parseFailed: 'Не удалось разобрать счёт. Проверьте поля вручную и сохраните.',
+    parseNotConfigured: 'Автоматический разбор пока не настроен — заполните поля вручную.',
     saveBill: 'Сохранить счёт',
     billSaved: 'Счёт сохранён.',
     billForm: 'Новый счёт',
@@ -671,6 +673,7 @@ export const translations: Translations = {
     parse: 'Վերլուծել',
     parsing: 'Վերլուծվում է…',
     parseFailed: 'Հաջողվեց չվերլուծել հաշիվը։ Ստուգեք դաշտերը ձեռքով և պահպանեք։',
+    parseNotConfigured: 'Ավտոմատ վերլուծումը դեռ կարգավորված չէ — լրացրեք դաշտերը ձեռքով։',
     saveBill: 'Պահպանել հաշիվը',
     billSaved: 'Հաշիվը պահպանված է։',
     billForm: 'Նոր հաշիվ',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Receipt, Loader2, Sparkles, Check, AlertCircle } from 'lucide-react';
+import { X, Receipt, Loader2, Sparkles, Check, AlertCircle, Info } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useSettings } from '@/context/SettingsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -20,6 +20,7 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
   const [billText, setBillText] = useState('');
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [parseNotice, setParseNotice] = useState('');
   const [parseError, setParseError] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -36,6 +37,7 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
     setBillText('');
     setParsing(false);
     setSaving(false);
+    setParseNotice('');
     setParseError('');
     setFormError('');
     setProvider('');
@@ -54,12 +56,13 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
   async function handleParse() {
     if (!billText.trim()) return;
     setParsing(true);
+    setParseNotice('');
     setParseError('');
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) {
-        setParseError(t('parseFailed'));
+        setParseNotice(t('parseNotConfigured'));
         setParsing(false);
         return;
       }
@@ -73,6 +76,12 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
         },
         body: JSON.stringify({ text: billText }),
       });
+
+      if (response.status === 503) {
+        setParseNotice(t('parseNotConfigured'));
+        setParsing(false);
+        return;
+      }
 
       if (!response.ok) {
         setParseError(t('parseFailed'));
@@ -88,7 +97,6 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
       if (parsed.category && CATEGORIES.some((c) => c.id === parsed.category)) {
         setCategory(parsed.category);
       }
-      setParseError('');
     } catch {
       setParseError(t('parseFailed'));
     }
@@ -174,6 +182,12 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
                 {parsing ? t('parsing') : t('parse')}
               </button>
             </div>
+            {parseNotice && (
+              <p className="mt-2 flex items-start gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                {parseNotice}
+              </p>
+            )}
             {parseError && (
               <p className="mt-2 flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400">
                 <AlertCircle className="h-4 w-4 shrink-0" />
