@@ -9,13 +9,16 @@ import { AuthForm } from '@/components/AuthForm';
 import { ApprovalsView } from '@/components/ApprovalsView';
 import { TeamView } from '@/components/TeamView';
 import { BankImportModal } from '@/components/BankImportModal';
+import { AddBillModal } from '@/components/AddBillModal';
+import { UpcomingBills } from '@/components/UpcomingBills';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { SettingsProvider, useSettings } from '@/context/SettingsContext';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { getInitialTheme, useThemeEffect } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabase';
+import { CATEGORY_MAP } from '@/constants';
 import { SAMPLE_TRANSACTIONS, SAMPLE_BUDGETS } from '@/lib/sampleData';
-import type { Transaction, Budget, ThemeMode, ViewId, AppMode } from '@/types';
+import type { Transaction, Budget, ThemeMode, ViewId, AppMode, Bill } from '@/types';
 
 const MODE_KEY = 'finch.mode';
 
@@ -44,11 +47,14 @@ function AppContent() {
   // Corporate state (Supabase)
   const [cTransactions, setCTransactions] = useState<Transaction[]>([]);
   const [cBudgets, setCBudgets] = useState<Budget[]>([]);
+  const [cBills, setCBills] = useState<Bill[]>([]);
   const [cLoading, setCLoading] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [billOpen, setBillOpen] = useState(false);
+  const [payingBillId, setPayingBillId] = useState<string | null>(null);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -73,9 +79,10 @@ function AppContent() {
     if (!auth.orgId) return;
     setCLoading(true);
 
-    const [txRes, budgetRes] = await Promise.all([
+    const [txRes, budgetRes, billRes] = await Promise.all([
       supabase.from('transactions').select('*').eq('org_id', auth.orgId).order('date', { ascending: false }),
       supabase.from('budgets').select('*').eq('org_id', auth.orgId),
+      supabase.from('bills').select('*').eq('org_id', auth.orgId).order('due_date', { ascending: true }),
     ]);
 
     if (txRes.data) {
@@ -103,6 +110,23 @@ function AppContent() {
         category: b.category,
         limit: Number(b.budget_limit),
         org_id: b.org_id,
+      })));
+    }
+
+    if (billRes.data) {
+      setCBills(billRes.data.map((b) => ({
+        id: b.id,
+        org_id: b.org_id,
+        user_id: b.user_id,
+        provider: b.provider,
+        amount: Number(b.amount),
+        currency: b.currency,
+        due_date: b.due_date,
+        category: b.category,
+        status: b.status,
+        paid_transaction_id: b.paid_transaction_id,
+        note: b.note,
+        created_at: b.created_at,
       })));
     }
 
@@ -146,6 +170,7 @@ function AppContent() {
   const isCorporate = mode === 'corporate';
   const transactions = isCorporate ? cTransactions : pTransactions;
   const budgets = isCorporate ? cBudgets : pBudgets;
+  const bills = isCorporate ? cBills : [];
   const role = isCorporate ? auth.role : null;
 
   const openAdd = useCallback(() => {
@@ -314,6 +339,44 @@ function AppContent() {
     [isCorporate, auth.orgId, setPBudgets, loadCorporateData],
   );
 
+  const markBillPaid = useCallback(
+    async (bill: Bill) => {
+      if (!auth.orgId || !auth.user?.id) return;
+      setPayingBillId(bill.id);
+
+      const status = (auth.role === 'admin' || auth.role === 'manager') ? 'approved' : 'pending';
+      const cat = (bill.category && CATEGORY_MAP[bill.category as keyof typeof CATEGORY_MAP]) ? bill.category : 'other';
+
+      const { data: created, error } = await supabase
+        .from('transactions')
+        .insert({
+          org_id: auth.orgId,
+          user_id: auth.user.id,
+          title: bill.provider,
+          amount: bill.amount,
+          category: cat,
+          type: 'expense',
+          date: new Date().toISOString().slice(0, 10),
+          payment_method: 'bank',
+          note: bill.note ?? null,
+          status,
+        })
+        .select('id')
+        .single();
+
+      if (!error && created?.id) {
+        await supabase
+          .from('bills')
+          .update({ status: 'paid', paid_transaction_id: created.id })
+          .eq('id', bill.id);
+      }
+
+      setPayingBillId(null);
+      loadCorporateData();
+    },
+    [auth.orgId, auth.user?.id, auth.role, loadCorporateData],
+  );
+
   const content = useMemo(() => {
     if (mode === null) return null;
     if (cLoading && isCorporate) {
@@ -326,7 +389,21 @@ function AppContent() {
 
     switch (view) {
       case 'dashboard':
-        return <Dashboard transactions={transactions} budgets={budgets} />;
+        return (
+          <div className="space-y-6">
+            {isCorporate && (
+              <UpcomingBills
+                bills={bills}
+                budgets={budgets}
+                transactions={transactions}
+                onAdd={() => setBillOpen(true)}
+                onMarkPaid={markBillPaid}
+                payingId={payingBillId}
+              />
+            )}
+            <Dashboard transactions={transactions} budgets={budgets} />
+          </div>
+        );
       case 'transactions':
         return (
           <TransactionList
@@ -423,6 +500,12 @@ function AppContent() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImport={importTransactions}
+      />
+
+      <AddBillModal
+        open={billOpen}
+        onClose={() => setBillOpen(false)}
+        onSaved={loadCorporateData}
       />
     </div>
   );

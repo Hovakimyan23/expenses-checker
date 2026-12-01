@@ -73,3 +73,28 @@ export interface OrgMembership {
 export type ThemeMode = 'light' | 'dark';
 
 export type ViewId = 'dashboard' | 'transactions' | 'budgets' | 'approvals' | 'team';
+
+export type BillStatus = 'unpaid' | 'paid';
+
+export interface Bill {
+  id: string;
+  org_id: string;
+  user_id: string;
+  provider: string;
+  amount: number;
+  currency: string;
+  due_date: string;
+  category?: string | null;
+  status: BillStatus;
+  paid_transaction_id?: string | null;
+  note?: string | null;
+  created_at?: string;
+}
+
+export interface ParsedBill {
+  provider: string | null;
+  amount: number | null;
+  currency: string | null;
+  due_date: string | null;
+  category: string | null;
+}
