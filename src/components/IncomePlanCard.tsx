@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  CalendarClock, Plus, Pencil, Trash2, Check, Info, AlertTriangle, TrendingUp,
+  CalendarClock, Plus, Pencil, Trash2, Check, Info, AlertTriangle,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { useSettings } from '@/context/SettingsContext';
@@ -10,10 +10,6 @@ import {
   type IncomePlan, type PlannedPayment, type PlanResult,
 } from '@/lib/finance';
 import { todayISO, generateId } from '@/lib/format';
-
-interface IncomePlanCardProps {
-  dark?: boolean;
-}
 
 const PLAN_KEY = 'finch.incomePlan';
 
