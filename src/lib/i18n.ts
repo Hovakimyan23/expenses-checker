@@ -67,12 +67,7 @@ export type TranslationKey =
   | 'incomePlanPerDay' | 'incomePlanDaysLeft' | 'incomePlanDueTotal' | 'incomePlanFree'
   | 'incomePlanExplains' | 'incomePlanShortfallTitle' | 'incomePlanShortfallText'
   | 'incomePlanEnterAvailable' | 'incomePlanEnterDate' | 'incomePlanPastDate'
-  | 'incomePlanToday' | 'incomePlanInvalidNumbers'
-  | 'forecastTitle' | 'forecastNoData' | 'forecastMethod' | 'forecastExpense14d'
-  | 'forecastIncome14d' | 'forecastByCategory' | 'forecastOverBudget' | 'forecastBudgetIs'
-  | 'forecastDisclaimer' | 'forecastAiTitle' | 'forecastAiConsentText' | 'forecastAiEnable'
-  | 'forecastAiDisable' | 'forecastAiGet' | 'forecastAiLoading' | 'forecastAiDisclaimer'
-  | 'forecastAdviceUnavailable';
+  | 'incomePlanToday' | 'incomePlanInvalidNumbers';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
 
@@ -283,6 +278,29 @@ export const translations: Translations = {
     billNote: 'Note',
     checkParsedFields: 'Check the parsed fields and adjust them if needed.',
     paidMarked: 'Marked as paid — expense added to transactions.',
+    incomePlanTitle: 'Until next income',
+    incomePlanAvailable: 'Available amount',
+    incomePlanDate: 'Next income date',
+    incomePlanIncomeAmount: 'Next income amount (optional, for reference)',
+    incomePlanReserve: 'Reserve amount',
+    incomePlanPayments: 'Mandatory payments until next income',
+    incomePlanAddPayment: 'Add payment',
+    incomePlanNoPayments: 'No mandatory payments yet.',
+    incomePlanPaymentName: 'Payment name',
+    incomePlanOutsideWindow: 'outside the window — not counted',
+    incomePlanDailyLimit: 'Safe daily limit',
+    incomePlanPerDay: 'per day',
+    incomePlanDaysLeft: '{days} days until next income',
+    incomePlanDueTotal: 'Mandatory payments',
+    incomePlanFree: 'Free after payments and reserve',
+    incomePlanExplains: 'Calculated as: available {free} ÷ {days} days left (payments and reserve already subtracted).',
+    incomePlanShortfallTitle: 'Payments and reserve exceed available amount',
+    incomePlanShortfallText: 'Your available amount does not cover the payments and reserve — {amount} is missing.',
+    incomePlanEnterAvailable: 'Enter your available amount to see the plan.',
+    incomePlanEnterDate: 'Set the next income date (today or later) to see the plan.',
+    incomePlanPastDate: 'The income date is in the past — update it to see the plan.',
+    incomePlanToday: 'Income is expected today — no daily limit needed.',
+    incomePlanInvalidNumbers: 'Please enter valid non-negative numbers.',
   },
   ru: {
     appTagline: 'Учёт расходов',
@@ -490,6 +508,29 @@ export const translations: Translations = {
     billNote: 'Заметка',
     checkParsedFields: 'Проверьте распознанные поля и при необходимости исправьте их.',
     paidMarked: 'Отмечено как оплаченное — расход добавлен в транзакции.',
+    incomePlanTitle: 'До следующего дохода',
+    incomePlanAvailable: 'Доступная сумма',
+    incomePlanDate: 'Дата следующего дохода',
+    incomePlanIncomeAmount: 'Сумма следующего дохода (справочно)',
+    incomePlanReserve: 'Резерв',
+    incomePlanPayments: 'Обязательные платежи до дохода',
+    incomePlanAddPayment: 'Добавить платёж',
+    incomePlanNoPayments: 'Обязательных платежей пока нет.',
+    incomePlanPaymentName: 'Название платежа',
+    incomePlanOutsideWindow: 'вне периода — не учитывается',
+    incomePlanDailyLimit: 'Безопасный дневной лимит',
+    incomePlanPerDay: 'в день',
+    incomePlanDaysLeft: 'Осталось {days} дн. до дохода',
+    incomePlanDueTotal: 'Обязательные платежи',
+    incomePlanFree: 'Свободно после платежей и резерва',
+    incomePlanExplains: 'Расчёт: доступные {free} ÷ {days} дн. (платежи и резерв уже вычтены).',
+    incomePlanShortfallTitle: 'Платежи и резерв превышают доступную сумму',
+    incomePlanShortfallText: 'Доступной суммы не хватает на платежи и резерв — не хватает {amount}.',
+    incomePlanEnterAvailable: 'Введите доступную сумму, чтобы увидеть план.',
+    incomePlanEnterDate: 'Укажите дату следующего дохода (сегодня или позже).',
+    incomePlanPastDate: 'Дата дохода в прошлом — обновите её, чтобы увидеть план.',
+    incomePlanToday: 'Доход ожидается сегодня — дневной лимит не нужен.',
+    incomePlanInvalidNumbers: 'Введите корректные неотрицательные числа.',
   },
   hy: {
     appTagline: 'Ծախսումների հաշվառում',
@@ -697,5 +738,28 @@ export const translations: Translations = {
     billNote: 'Նշում',
     checkParsedFields: 'Ստուգեք ճանաչված դաշտերը և անհրաժեշտության դեպքում ուղղեք։',
     paidMarked: 'Նշված է որպես վճարված — ծախսն ավելացվել է գործարքներում։',
+    incomePlanTitle: 'Մինչև հաջորդ եկամուտը',
+    incomePlanAvailable: 'Հասանելի գումար',
+    incomePlanDate: 'Հաջորդ եկամտի ամսաթիվ',
+    incomePlanIncomeAmount: 'Հաջորդ եկամտի գումար (տեղեկանք)',
+    incomePlanReserve: 'Պահուստ',
+    incomePlanPayments: 'Պարտադիր վճարումներ մինչև եկամուտը',
+    incomePlanAddPayment: 'Ավելացնել վճարում',
+    incomePlanNoPayments: 'Պարտադիր վճարումներ դեռ չկան։',
+    incomePlanPaymentName: 'Վճարման անվանում',
+    incomePlanOutsideWindow: 'շրջանակից դուրս — չի հաշվվում',
+    incomePlanDailyLimit: 'Անվտանգ օրական սահման',
+    incomePlanPerDay: 'օրական',
+    incomePlanDaysLeft: 'Մնացել է {days} օր մինչև եկամուտը',
+    incomePlanDueTotal: 'Պարտադիր վճարումներ',
+    incomePlanFree: 'Ազատ գումար վճարումներից ու պահուստից հետո',
+    incomePlanExplains: 'Հաշվարկը՝ հասանելի {free} ÷ {days} օր (վճարումներն ու պահուստն արդեն հանված են)։',
+    incomePlanShortfallTitle: 'Վճարումներն ու պահուստը գերազանցում են հասանելի գումարը',
+    incomePlanShortfallText: 'Հասանելի գումարը չի ծածկում վճարումներն ու պահուստը — պակասում է {amount}։',
+    incomePlanEnterAvailable: 'Մուտքագրեք հասանելի գումարը՝ պլանը տեսնելու համար։',
+    incomePlanEnterDate: 'Նշեք հաջորդ եկամտի ամսաթիվը (այսօր կամ ավելի ուշ)։',
+    incomePlanPastDate: 'Եկամտի ամսաթիվն անցյալում է — թարմացրեք այն։',
+    incomePlanToday: 'Եկամուտն ակնկալվում է այսօր — օրական սահման պետք չէ։',
+    incomePlanInvalidNumbers: 'Մուտքագրեք ճիշտ ոչ բացասական թվեր։',
   },
 };

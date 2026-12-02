@@ -3,6 +3,7 @@ import { SummaryCards } from '@/components/SummaryCards';
 import { SpendingPieChart } from '@/components/SpendingPieChart';
 import { MonthlyBarChart } from '@/components/MonthlyBarChart';
 import { InsightsPanel } from '@/components/InsightsPanel';
+import { IncomePlanCard } from '@/components/IncomePlanCard';
 import { CATEGORIES } from '@/constants';
 import { monthKey } from '@/lib/format';
 import { useSettings } from '@/context/SettingsContext';
@@ -46,6 +47,8 @@ export function Dashboard({ transactions, budgets }: DashboardProps) {
       <SummaryCards totalBalance={totalBalance} totalIncome={totalIncome} totalExpense={totalExpense} />
 
       <InsightsPanel transactions={transactions} budgets={budgets.map((b) => ({ category: b.category, limit: b.limit }))} />
+
+      <IncomePlanCard />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="card p-5">
