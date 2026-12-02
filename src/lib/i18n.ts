@@ -60,7 +60,19 @@ export type TranslationKey =
   | 'markPaid' | 'paid' | 'unpaid' | 'dueIn' | 'dueToday' | 'overdue'
   | 'daysShort' | 'billText' | 'billTextPlaceholder' | 'parse' | 'parsing'
   | 'parseFailed' | 'parseNotConfigured' | 'saveBill' | 'billSaved' | 'billForm' | 'provider'
-  | 'dueDate' | 'billNote' | 'checkParsedFields' | 'paidMarked' | 'dueDateRequired';
+  | 'dueDate' | 'billNote' | 'checkParsedFields' | 'paidMarked' | 'dueDateRequired'
+  | 'incomePlanTitle' | 'incomePlanAvailable' | 'incomePlanDate' | 'incomePlanIncomeAmount'
+  | 'incomePlanReserve' | 'incomePlanPayments' | 'incomePlanAddPayment' | 'incomePlanNoPayments'
+  | 'incomePlanPaymentName' | 'incomePlanOutsideWindow' | 'incomePlanDailyLimit'
+  | 'incomePlanPerDay' | 'incomePlanDaysLeft' | 'incomePlanDueTotal' | 'incomePlanFree'
+  | 'incomePlanExplains' | 'incomePlanShortfallTitle' | 'incomePlanShortfallText'
+  | 'incomePlanEnterAvailable' | 'incomePlanEnterDate' | 'incomePlanPastDate'
+  | 'incomePlanToday' | 'incomePlanInvalidNumbers'
+  | 'forecastTitle' | 'forecastNoData' | 'forecastMethod' | 'forecastExpense14d'
+  | 'forecastIncome14d' | 'forecastByCategory' | 'forecastOverBudget' | 'forecastBudgetIs'
+  | 'forecastDisclaimer' | 'forecastAiTitle' | 'forecastAiConsentText' | 'forecastAiEnable'
+  | 'forecastAiDisable' | 'forecastAiGet' | 'forecastAiLoading' | 'forecastAiDisclaimer'
+  | 'forecastAdviceUnavailable';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
 

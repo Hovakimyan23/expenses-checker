@@ -2,3 +2,6 @@ project_id = "finch-expense-tracker"
 
 [functions.parse-bill]
 verify_jwt = true
+
+[functions.finch-advice]
+verify_jwt = true
