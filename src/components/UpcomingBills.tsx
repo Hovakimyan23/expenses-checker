@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { CalendarClock, Plus, Check, Receipt } from 'lucide-react';
 import { formatCurrency, formatDate, todayISO } from '@/lib/format';
+import { CURRENCY_MAP } from '@/lib/currencies';
+import type { CurrencyCode } from '@/types';
 import { useSettings } from '@/context/SettingsContext';
 import { CATEGORY_MAP } from '@/constants';
 import type { Bill, Budget, Transaction } from '@/types';
@@ -115,7 +117,7 @@ export function UpcomingBills({ bills, budgets, transactions, onAdd, onMarkPaid,
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-semibold">
-                    {formatCurrency(Number(bill.amount), currency)}
+                    {formatCurrency(Number(bill.amount), (bill.currency in CURRENCY_MAP ? bill.currency : 'USD') as CurrencyCode)}
                   </span>
                   <button
                     onClick={() => onMarkPaid(bill)}

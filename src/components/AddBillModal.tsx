@@ -116,7 +116,7 @@ export function AddBillModal({ open, onClose, onSaved }: AddBillModalProps) {
       return;
     }
     if (!dueDate) {
-      setFormError(t('toDate'));
+      setFormError(t('dueDateRequired'));
       return;
     }
 

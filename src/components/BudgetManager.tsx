@@ -25,6 +25,7 @@ export function BudgetManager({ budgets, transactions, onAdd, onUpdate, onDelete
   const spentByCategory: Record<string, number> = {};
   for (const tx of transactions) {
     if (tx.type !== 'expense') continue;
+    if (tx.status && tx.status !== 'approved') continue;
     if (monthKey(tx.date) !== currentMonth) continue;
     spentByCategory[tx.category] = (spentByCategory[tx.category] ?? 0) + tx.amount;
   }

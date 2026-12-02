@@ -49,6 +49,7 @@ function AppContent() {
   const [cBudgets, setCBudgets] = useState<Budget[]>([]);
   const [cBills, setCBills] = useState<Bill[]>([]);
   const [cLoading, setCLoading] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -131,6 +132,7 @@ function AppContent() {
     }
 
     setCLoading(false);
+    setDataLoaded(true);
   }, [auth.orgId]);
 
   useEffect(() => {
@@ -156,6 +158,14 @@ function AppContent() {
         event: '*',
         schema: 'public',
         table: 'budgets',
+        filter: `org_id=eq.${auth.orgId}`,
+      }, () => {
+        loadCorporateData();
+      })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'bills',
         filter: `org_id=eq.${auth.orgId}`,
       }, () => {
         loadCorporateData();
@@ -379,7 +389,7 @@ function AppContent() {
 
   const content = useMemo(() => {
     if (mode === null) return null;
-    if (cLoading && isCorporate) {
+    if (cLoading && isCorporate && !dataLoaded) {
       return (
         <div className="flex items-center justify-center py-20">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
@@ -443,7 +453,7 @@ function AppContent() {
       default:
         return null;
     }
-  }, [mode, view, transactions, budgets, role, cLoading, isCorporate, openAdd, openEdit, loadSample, addBudget, updateBudget, deleteBudget, approveTransaction, rejectTransaction, auth.orgId, auth.user?.id]);
+  }, [mode, view, transactions, budgets, bills, role, cLoading, dataLoaded, isCorporate, openAdd, openEdit, loadSample, addBudget, updateBudget, deleteBudget, approveTransaction, rejectTransaction, markBillPaid, payingBillId, setBillOpen, auth.orgId, auth.user?.id]);
 
   if (mode === null) {
     return <ModeSelector onSelect={selectMode} />;

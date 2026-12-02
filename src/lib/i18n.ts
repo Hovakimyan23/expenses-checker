@@ -60,7 +60,7 @@ export type TranslationKey =
   | 'markPaid' | 'paid' | 'unpaid' | 'dueIn' | 'dueToday' | 'overdue'
   | 'daysShort' | 'billText' | 'billTextPlaceholder' | 'parse' | 'parsing'
   | 'parseFailed' | 'parseNotConfigured' | 'saveBill' | 'billSaved' | 'billForm' | 'provider'
-  | 'dueDate' | 'billNote' | 'checkParsedFields' | 'paidMarked';
+  | 'dueDate' | 'billNote' | 'checkParsedFields' | 'paidMarked' | 'dueDateRequired';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
 
@@ -267,6 +267,7 @@ export const translations: Translations = {
     billForm: 'New Bill',
     provider: 'Provider',
     dueDate: 'Due date',
+    dueDateRequired: 'Please set a due date.',
     billNote: 'Note',
     checkParsedFields: 'Check the parsed fields and adjust them if needed.',
     paidMarked: 'Marked as paid — expense added to transactions.',
@@ -473,6 +474,7 @@ export const translations: Translations = {
     billForm: 'Новый счёт',
     provider: 'Поставщик',
     dueDate: 'Срок оплаты',
+    dueDateRequired: 'Укажите срок оплаты.',
     billNote: 'Заметка',
     checkParsedFields: 'Проверьте распознанные поля и при необходимости исправьте их.',
     paidMarked: 'Отмечено как оплаченное — расход добавлен в транзакции.',
@@ -679,6 +681,7 @@ export const translations: Translations = {
     billForm: 'Նոր հաշիվ',
     provider: 'Մատակարար',
     dueDate: 'Վճարման ժամկետ',
+    dueDateRequired: 'Նշեք վճարման ժամկետը։',
     billNote: 'Նշում',
     checkParsedFields: 'Ստուգեք ճանաչված դաշտերը և անհրաժեշտության դեպքում ուղղեք։',
     paidMarked: 'Նշված է որպես վճարված — ծախսն ավելացվել է գործարքներում։',
