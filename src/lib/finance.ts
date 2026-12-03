@@ -117,3 +117,107 @@ export function computePlan(input: PlanInput, todayISO: string): PlanResult {
     shortfall: null,
   };
 }
+
+// ---------- Spending forecast ----------
+
+export type ForecastConfidence = 'low' | 'medium' | 'high';
+
+export interface ForecastCategory {
+  category: string;
+  weeklyAverage: number;
+  projected: number;
+}
+
+export interface ForecastResult {
+  status: 'insufficient' | 'ok';
+  weeksUsed: number;
+  transactionsUsed: number;
+  excludedInvalid: number;
+  projectedTotal: number;
+  categories: ForecastCategory[];
+  confidence: ForecastConfidence;
+}
+
+const MAX_HISTORY_DAYS = 56; // 8 weeks
+const WEEKS_IN_HISTORY = 8;
+const MIN_EXPENSE_COUNT = 10;
+
+/**
+ * Average weekly spending per category over the last 8 weeks (or the whole
+ * history if shorter), then projected over the days remaining until the next
+ * income. Weeks with no transactions at all are excluded from the average so
+ * gaps in record-keeping don't drag the estimate down; a week containing at
+ * least one expense counts at its actual spent amount.
+ */
+export function forecastSpending(
+  transactions: Transaction[],
+  daysAhead: number,
+  todayISO: string,
+): ForecastResult {
+  const empty: ForecastResult = {
+    status: 'insufficient',
+    weeksUsed: 0,
+    transactionsUsed: 0,
+    excludedInvalid: 0,
+    projectedTotal: 0,
+    categories: [],
+    confidence: 'low',
+  };
+  if (daysAhead <= 0) return empty;
+
+  const historyStart = new Date(todayISO + 'T00:00:00');
+  historyStart.setDate(historyStart.getDate() - MAX_HISTORY_DAYS);
+  const startISO = historyStart.toISOString().slice(0, 10);
+
+  // Keep only valid expenses: expense type, positive finite amount, valid date,
+  // known category, within the history window. Transfers/refunds never appear
+  // as expenses in this data model (they are income type), so nothing extra to
+  // filter there.
+  const expenses: Transaction[] = [];
+  let excludedInvalid = 0;
+  for (const t of transactions) {
+    if (t.type !== 'expense') continue;
+    const valid =
+      isFinite(t.amount) && t.amount > 0 &&
+      /^\d{4}-\d{2}-\d{2}$/.test(t.date) && !isNaN(new Date(t.date + 'T00:00:00').getTime());
+    if (!valid || t.date < startISO || t.date > todayISO) {
+      if (!valid) excludedInvalid++;
+      continue;
+    }
+    expenses.push(t);
+  }
+
+  if (expenses.length === 0) return empty;
+
+  // Group into the 8 ISO-like week buckets ending today
+  const weeks = new Map<number, Map<string, number>>();
+  let transactionsUsed = 0;
+  for (const t of expenses) {
+    const age = daysUntil(t.date, todayISO);
+    const weekIndex = Math.min(WEEKS_IN_HISTORY - 1, Math.floor(age / 7));
+    const week = weeks.get(weekIndex) ?? new Map<string, number>();
+    week.set(t.category, (week.get(t.category) ?? 0) + t.amount);
+    weeks.set(weekIndex, week);
+    transactionsUsed++;
+  }
+
+  const weeksWithData = weeks.size;
+  const categories: ForecastCategory[] = [];
+  let projectedTotal = 0;
+
+  for (const [weekIndex, byCategory] of weeks) {
+    for (const [category, total] of byCategory) {
+      const weeksForCategory = weeks.filter((_, idx) => (weeks.get(idx)?.has(category)));
+      const activeWeeks = weeksForCategory.length;
+      const weeklyAverage = total / activeWeeks;
+      const projected = weeklyAverage * (daysAhead / 7);
+      let entry = categories.find((c) => c.category === category);
+      if (!entry) {
+        entry = { category, weeklyAverage, projected };
+        categories.push(entry);
+      }
+    }
+  }
+
+  return { status: 'ok', weeksUsed: weeksWithData, transactionsUsed, excludedInvalid, projectedTotal, categories, confidence: weeksWithData >= 4 && transactionsUsed >= MIN_EXPENSE_COUNT ? 'high' : weeksWithData >= 2 ? 'medium' : 'low' };
+}
