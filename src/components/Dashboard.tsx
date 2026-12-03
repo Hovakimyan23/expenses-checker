@@ -3,6 +3,7 @@ import { SummaryCards } from '@/components/SummaryCards';
 import { SpendingPieChart } from '@/components/SpendingPieChart';
 import { MonthlyBarChart } from '@/components/MonthlyBarChart';
 import { InsightsPanel } from '@/components/InsightsPanel';
+import { ForecastPanel } from '@/components/ForecastPanel';
 import { IncomePlanCard } from '@/components/IncomePlanCard';
 import { CATEGORIES } from '@/constants';
 import { monthKey } from '@/lib/format';
@@ -49,6 +50,8 @@ export function Dashboard({ transactions, budgets }: DashboardProps) {
       <InsightsPanel transactions={transactions} budgets={budgets.map((b) => ({ category: b.category, limit: b.limit }))} />
 
       <IncomePlanCard />
+
+      <ForecastPanel transactions={transactions} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="card p-5">

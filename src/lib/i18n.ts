@@ -67,7 +67,9 @@ export type TranslationKey =
   | 'incomePlanPerDay' | 'incomePlanDaysLeft' | 'incomePlanDueTotal' | 'incomePlanFree'
   | 'incomePlanExplains' | 'incomePlanShortfallTitle' | 'incomePlanShortfallText'
   | 'incomePlanEnterAvailable' | 'incomePlanEnterDate' | 'incomePlanPastDate'
-  | 'incomePlanToday' | 'incomePlanInvalidNumbers';
+  | 'incomePlanToday' | 'incomePlanInvalidNumbers'
+  | 'forecastTitle' | 'forecastNoData' | 'forecastUntilIncome' | 'forecastPlannedFree'
+  | 'forecastMethod' | 'forecastLowConfidence' | 'forecastExcludedInvalid' | 'forecastDisclaimer';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
 
@@ -301,6 +303,14 @@ export const translations: Translations = {
     incomePlanPastDate: 'The income date is in the past — update it to see the plan.',
     incomePlanToday: 'Income is expected today — no daily limit needed.',
     incomePlanInvalidNumbers: 'Please enter valid non-negative numbers.',
+    forecastTitle: 'Spending forecast',
+    forecastNoData: 'Not enough data yet for a reliable forecast. Add transactions to build history.',
+    forecastUntilIncome: 'Estimated spending until next income ({days} days)',
+    forecastPlannedFree: 'After forecast and planned payments: {amount}',
+    forecastMethod: 'Based on {count} transactions over the last {weeks} weeks, projected over the next {days} days.',
+    forecastLowConfidence: 'Few transactions so far — this estimate has low confidence.',
+    forecastExcludedInvalid: '{count} invalid records were ignored in the calculation.',
+    forecastDisclaimer: 'This is an estimate based on your past spending, not a guarantee.',
   },
   ru: {
     appTagline: 'Учёт расходов',
@@ -531,6 +541,14 @@ export const translations: Translations = {
     incomePlanPastDate: 'Дата дохода в прошлом — обновите её, чтобы увидеть план.',
     incomePlanToday: 'Доход ожидается сегодня — дневной лимит не нужен.',
     incomePlanInvalidNumbers: 'Введите корректные неотрицательные числа.',
+    forecastTitle: 'Прогноз расходов',
+    forecastNoData: 'Данных пока недостаточно для надёжного прогноза. Добавьте транзакции, чтобы собрать историю.',
+    forecastUntilIncome: 'Ожидаемые расходы до следующего дохода ({days} дн.)',
+    forecastPlannedFree: 'После прогноза и запланированных платежей: {amount}',
+    forecastMethod: 'На основе {count} транзакций за последние {weeks} нед., на следующие {days} дн.',
+    forecastLowConfidence: 'Транзакций пока мало — оценка имеет низкую надёжность.',
+    forecastExcludedInvalid: '{count} некорректных записей исключены из расчёта.',
+    forecastDisclaimer: 'Это оценка на основе прошлых расходов, а не гарантия.',
   },
   hy: {
     appTagline: 'Ծախսումների հաշվառում',
@@ -761,5 +779,13 @@ export const translations: Translations = {
     incomePlanPastDate: 'Եկամտի ամսաթիվն անցյալում է — թարմացրեք այն։',
     incomePlanToday: 'Եկամուտն ակնկալվում է այսօր — օրական սահման պետք չէ։',
     incomePlanInvalidNumbers: 'Մուտքագրեք ճիշտ ոչ բացասական թվեր։',
+    forecastTitle: 'Ծախսերի կանխատեսում',
+    forecastNoData: 'Դեռ բավարար տվյալներ չկան վստահելի կանխատեսման համար։ Ավելացրեք գործարքներ՝ պատմություն հավաքելու համար։',
+    forecastUntilIncome: 'Սպասվող ծախսեր մինչև հաջորդ եկամուտը ({days} օր)',
+    forecastPlannedFree: 'Կանխատեսումից և պլանավորված վճարումներից հետո՝ {amount}',
+    forecastMethod: 'Հիմնված է վերջին {weeks} շաբաթվա {count} գործարքի վրա, հաջորդ {days} օրվա համար։',
+    forecastLowConfidence: 'Գործարքներ դեռ քիչ են — գնահատականն ունի ցածր վստահելիություն։',
+    forecastExcludedInvalid: 'Հաշվարկից բացառվել է {count} անվավեր գրառում։',
+    forecastDisclaimer: 'Սա գնահատական է ձեր նախորդ ծախսերի հիման վրա, ոչ թե երաշխիք։',
   },
 };

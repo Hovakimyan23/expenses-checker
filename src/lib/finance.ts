@@ -189,35 +189,48 @@ export function forecastSpending(
 
   if (expenses.length === 0) return empty;
 
-  // Group into the 8 ISO-like week buckets ending today
-  const weeks = new Map<number, Map<string, number>>();
+  // Group into up to 8 week buckets ending today; per category, track total
+  // spent and the number of weeks that actually had spending in it, so week
+  // gaps without any records don't drag the average down.
+  const totals = new Map<string, number>();
+  const activeWeeksByCategory = new Map<string, Set<number>>();
   let transactionsUsed = 0;
   for (const t of expenses) {
     const age = daysUntil(t.date, todayISO);
     const weekIndex = Math.min(WEEKS_IN_HISTORY - 1, Math.floor(age / 7));
-    const week = weeks.get(weekIndex) ?? new Map<string, number>();
-    week.set(t.category, (week.get(t.category) ?? 0) + t.amount);
-    weeks.set(weekIndex, week);
+    totals.set(t.category, (totals.get(t.category) ?? 0) + t.amount);
+    const activeWeeks = activeWeeksByCategory.get(t.category) ?? new Set<number>();
+    activeWeeks.add(weekIndex);
+    activeWeeksByCategory.set(t.category, activeWeeks);
     transactionsUsed++;
   }
 
-  const weeksWithData = weeks.size;
+  const weekIndexesWithAnyData = new Set<number>();
   const categories: ForecastCategory[] = [];
   let projectedTotal = 0;
-
-  for (const [weekIndex, byCategory] of weeks) {
-    for (const [category, total] of byCategory) {
-      const weeksForCategory = weeks.filter((_, idx) => (weeks.get(idx)?.has(category)));
-      const activeWeeks = weeksForCategory.length;
-      const weeklyAverage = total / activeWeeks;
-      const projected = weeklyAverage * (daysAhead / 7);
-      let entry = categories.find((c) => c.category === category);
-      if (!entry) {
-        entry = { category, weeklyAverage, projected };
-        categories.push(entry);
-      }
-    }
+  for (const [category, total] of totals) {
+    const activeWeeks = activeWeeksByCategory.get(category)!.size;
+    for (const idx of activeWeeksByCategory.get(category)!) weekIndexesWithAnyData.add(idx);
+    const weeklyAverage = total / activeWeeks;
+    const projected = weeklyAverage * (daysAhead / 7);
+    categories.push({ category, weeklyAverage, projected });
+    projectedTotal += projected;
   }
+  categories.sort((a, b) => b.projected - a.projected);
 
-  return { status: 'ok', weeksUsed: weeksWithData, transactionsUsed, excludedInvalid, projectedTotal, categories, confidence: weeksWithData >= 4 && transactionsUsed >= MIN_EXPENSE_COUNT ? 'high' : weeksWithData >= 2 ? 'medium' : 'low' };
+  const weeksWithData = weekIndexesWithAnyData.size;
+  const confidence: ForecastConfidence =
+    weeksWithData >= 4 && transactionsUsed >= MIN_EXPENSE_COUNT ? 'high'
+    : weeksWithData >= 2 ? 'medium'
+    : 'low';
+
+  return {
+    status: 'ok',
+    weeksUsed: weeksWithData,
+    transactionsUsed,
+    excludedInvalid,
+    projectedTotal,
+    categories,
+    confidence,
+  };
 }
