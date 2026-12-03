@@ -1,5 +1,3 @@
-bankImport
- · TS
 import type { Transaction, CategoryId, TransactionType, PaymentMethod } from '@/types';
 import * as XLSX from 'xlsx';
  
