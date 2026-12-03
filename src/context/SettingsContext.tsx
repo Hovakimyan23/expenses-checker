@@ -9,12 +9,23 @@ interface SettingsContextValue {
   setCurrency: (c: CurrencyCode) => void;
   setLanguage: (l: LanguageCode) => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  aiConsent: boolean;
+  setAiConsent: (v: boolean) => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
 
 const CURRENCY_KEY = 'finch.currency';
 const LANGUAGE_KEY = 'finch.language';
+const AI_CONSENT_KEY = 'finch.aiConsent';
+
+function getStoredAiConsent(): boolean {
+  try {
+    return localStorage.getItem(AI_CONSENT_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 function getStoredCurrency(): CurrencyCode {
   try {
@@ -35,6 +46,7 @@ function getStoredLanguage(): LanguageCode {
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrencyState] = useState<CurrencyCode>(getStoredCurrency);
   const [language, setLanguageState] = useState<LanguageCode>(getStoredLanguage);
+  const [aiConsent, setAiConsentState] = useState<boolean>(getStoredAiConsent);
 
   const setCurrency = useCallback((c: CurrencyCode) => {
     setCurrencyState(c);
@@ -44,6 +56,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const setLanguage = useCallback((l: LanguageCode) => {
     setLanguageState(l);
     try { localStorage.setItem(LANGUAGE_KEY, l); } catch { /* ignore */ }
+  }, []);
+
+  const setAiConsent = useCallback((v: boolean) => {
+    setAiConsentState(v);
+    try { localStorage.setItem(AI_CONSENT_KEY, v ? 'true' : 'false'); } catch { /* ignore */ }
   }, []);
 
   const t = useCallback(
@@ -60,7 +77,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <SettingsContext.Provider value={{ currency, language, setCurrency, setLanguage, t }}>
+    <SettingsContext.Provider value={{ currency, language, setCurrency, setLanguage, t, aiConsent, setAiConsent }}>
       {children}
     </SettingsContext.Provider>
   );

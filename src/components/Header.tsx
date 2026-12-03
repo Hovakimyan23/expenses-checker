@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import {
   Wallet, Moon, Sun, LayoutDashboard, ArrowLeftRight, Target,
   ClipboardCheck, Users, LogOut, ChevronDown, Building2,
-  Settings, Globe, Coins, Home,
+  Settings, Globe, Coins, Home, Sparkles,
 } from 'lucide-react';
 import type { ThemeMode, ViewId, AppMode, OrgRole, CurrencyCode, LanguageCode } from '@/types';
 import { useSettings } from '@/context/SettingsContext';
@@ -26,7 +26,7 @@ export function Header({
   view, onNavigate, theme, onToggleTheme, mode, onSwitchMode,
   userEmail, orgName, role, onSignOut,
 }: HeaderProps) {
-  const { t, currency, setCurrency, language, setLanguage } = useSettings();
+  const { t, currency, setCurrency, language, setLanguage, aiConsent, setAiConsent } = useSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -160,6 +160,28 @@ export function Header({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                {/* AI consent */}
+                <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t('aiTitle')}
+                  </label>
+                  <button
+                    onClick={() => setAiConsent(!aiConsent)}
+                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      aiConsent
+                        ? 'border-brand-400 bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400'
+                        : 'border-gray-200 text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800'
+                    }`}
+                  >
+                    <span>{aiConsent ? t('aiConsentOn') : t('aiDisable')}</span>
+                    <span className={`h-4 w-7 rounded-full p-0.5 transition ${aiConsent ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                      <span className={`block h-3 w-3 rounded-full bg-white transition-transform ${aiConsent ? 'translate-x-3' : ''}`} />
+                    </span>
+                  </button>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-gray-400 dark:text-gray-500">{t('aiConsentOptional')}</p>
                 </div>
               </div>
             )}

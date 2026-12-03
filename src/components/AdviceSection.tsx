@@ -21,8 +21,6 @@ interface AdviceResult {
   limitations: string;
 }
 
-const CONSENT_KEY = 'finch.aiConsent';
-
 const RISK_BADGE: Record<AdviceResult['riskLevel'], string> = {
   low: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
   medium: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
@@ -50,8 +48,7 @@ function validateAdvice(data: unknown): AdviceResult | null {
 }
 
 export function AdviceSection({ transactions }: AdviceSectionProps) {
-  const { t, currency, language } = useSettings();
-  const [consent, setConsent] = useLocalStorage<boolean>(CONSENT_KEY, false);
+  const { t, currency, language, aiConsent, setAiConsent } = useSettings();
   const [showConsent, setShowConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<'unavailable' | 'failed' | null>(null);
@@ -92,7 +89,7 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
   const hasEnoughData = hasPlanData && forecast.status === 'ok';
 
   async function fetchAdvice() {
-    if (!consent || !hasEnoughData || loading) return;
+    if (!aiConsent || !hasEnoughData || loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -164,13 +161,13 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
   }
 
   function revokeConsent() {
-    setConsent(false);
+    setAiConsent(false);
     setAdvice(null);
     setError(null);
     setShowConsent(false);
   }
 
-  const canRequest = consent && hasEnoughData && !loading;
+  const canRequest = aiConsent && hasEnoughData && !loading;
 
   return (
     <div className="card p-5 animate-fade-in">
@@ -179,7 +176,7 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
         <h2 className="text-sm font-semibold">{t('aiTitle')}</h2>
       </div>
 
-      {!consent ? (
+      {!aiConsent ? (
         <>
           <p className="text-sm text-gray-500 dark:text-gray-400">{t('aiConsentTeaser')}</p>
           <button onClick={() => setShowConsent(true)} className="btn-secondary mt-3">
@@ -197,7 +194,7 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
               <div className="mt-3 flex justify-end gap-2">
                 <button onClick={() => setShowConsent(false)} className="btn-secondary">{t('cancel')}</button>
                 <button
-                  onClick={() => { setConsent(true); setShowConsent(false); }}
+                  onClick={() => { setAiConsent(true); setShowConsent(false); }}
                   className="btn-primary"
                 >
                   {t('aiConsentAccept')}
