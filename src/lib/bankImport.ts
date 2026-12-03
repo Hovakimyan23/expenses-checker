@@ -1,6 +1,8 @@
+bankImport
+ · TS
 import type { Transaction, CategoryId, TransactionType, PaymentMethod } from '@/types';
 import * as XLSX from 'xlsx';
-
+ 
 export interface ParsedRow {
   date: string;
   description: string;
@@ -9,25 +11,31 @@ export interface ParsedRow {
   suggestedCategory: CategoryId;
   confidence: number;
 }
-
+ 
 export interface ParseResult {
   rows: ParsedRow[];
   skipped: number;
   fileName: string;
 }
-
+ 
 export function isExcelFile(fileName: string): boolean {
   return /\.(xlsx|xls)$/i.test(fileName);
 }
-
+ 
+// Converts the first sheet to CSV text. Dates are forced to yyyy-mm-dd so the parser can read them,
+// and blank rows are dropped.
 export function excelToCsvText(buffer: ArrayBuffer): string {
-  const wb = XLSX.read(buffer, { type: 'array' });
+  const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) return '';
-  const csv = XLSX.utils.sheet_to_csv(sheet, { FS: ',', RS: '\n' });
-  return csv;
+  return XLSX.utils.sheet_to_csv(sheet, {
+    FS: ',',
+    RS: '\n',
+    dateNF: 'yyyy-mm-dd',
+    blankrows: false,
+  });
 }
-
+ 
 const CATEGORY_KEYWORDS: Record<CategoryId, string[]> = {
   food: ['restaurant', 'cafe', 'coffee', 'grocery', 'supermarket', 'food', 'bakery', 'pizza', 'burger', 'bar', 'pub', 'dining', 'snack', 'doordash', 'uber eats', 'grubhub', 'market', 'deli'],
   utilities: ['electric', 'gas', 'water', 'internet', 'phone', 'mobile', 'utility', 'utilities', 'cable', 'heating', 'telecom', 'verizon', 'at&t', 'comcast', 'orange', 'vivacell', 'ucom'],
@@ -39,12 +47,12 @@ const CATEGORY_KEYWORDS: Record<CategoryId, string[]> = {
   healthcare: ['pharmacy', 'doctor', 'hospital', 'medical', 'dental', 'dentist', 'clinic', 'health', 'drug', 'medication', 'prescription', 'insurance', 'lab'],
   other: ['transfer', 'fee', 'charge', 'atm', 'withdrawal', 'deposit', 'payment', 'refund', 'penalty', 'fine', 'comm'],
 };
-
+ 
 function matchCategory(description: string): { category: CategoryId; confidence: number } {
   const lower = description.toLowerCase();
   let best: CategoryId = 'other';
   let bestScore = 0;
-
+ 
   for (const [cat, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
     for (const kw of keywords) {
       if (lower.includes(kw)) {
@@ -56,52 +64,72 @@ function matchCategory(description: string): { category: CategoryId; confidence:
       }
     }
   }
-
+ 
   return { category: best, confidence: bestScore > 0.6 ? 0.9 : bestScore > 0 ? 0.6 : 0.3 };
 }
-
+ 
+function pad2(v: string): string {
+  return v.padStart(2, '0');
+}
+ 
 function parseDate(raw: string): string | null {
-  const trimmed = raw.trim();
+  const trimmed = (raw ?? '').trim();
   if (!trimmed) return null;
-
-  let m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-
-  m = trimmed.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+ 
+  // 2026-12-01 (optionally followed by time)
+  let m = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+ 
+  // 2026/12/01 or 2026.12.01
+  m = trimmed.match(/^(\d{4})[./](\d{1,2})[./](\d{1,2})/);
+  if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+ 
+  // 01.12.2026, 01/12/2026, 01-12-2026 (day first)
+  m = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
+  if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
+ 
+  // 01.12.26, 01/12/26 (day first, two-digit year)
+  m = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2})$/);
+  if (m) return `20${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
+ 
+  // Excel serial date number (e.g. 46357)
+  m = trimmed.match(/^(\d{5})(\.\d+)?$/);
   if (m) {
-    const d = m[1].padStart(2, '0');
-    const mo = m[2].padStart(2, '0');
-    return `${m[3]}-${mo}-${d}`;
+    const serial = parseFloat(trimmed);
+    const d = new Date(Math.round((serial - 25569) * 86400 * 1000));
+    if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
-
-  m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) {
-    const mo = m[1].padStart(2, '0');
-    const d = m[2].padStart(2, '0');
-    return `${m[3]}-${mo}-${d}`;
-  }
-
-  m = trimmed.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
-  if (m) {
-    const mo = m[2].padStart(2, '0');
-    const d = m[3].padStart(2, '0');
-    return `${m[1]}-${mo}-${d}`;
-  }
-
+ 
   return null;
 }
-
+ 
 function parseAmount(raw: string): number | null {
-  const cleaned = raw.replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
-  const num = parseFloat(cleaned);
-  return isNaN(num) ? null : Math.abs(num);
+  let s = (raw ?? '').replace(/[^\d.,-]/g, '');
+  if (!s) return null;
+ 
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+ 
+  if (lastComma > lastDot) {
+    const decimals = s.length - lastComma - 1;
+    if (lastDot === -1 && decimals === 3) {
+      s = s.replace(/,/g, ''); // 1,500 -> 1500
+    } else {
+      s = s.replace(/\./g, '').replace(',', '.'); // 1.500,25 -> 1500.25
+    }
+  } else {
+    s = s.replace(/,/g, ''); // 1,500.25 -> 1500.25
+  }
+ 
+  const n = parseFloat(s);
+  return isNaN(n) ? null : Math.abs(n);
 }
-
+ 
 function splitCSVLine(line: string): string[] {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
-
+ 
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
     if (char === '"') {
@@ -121,55 +149,95 @@ function splitCSVLine(line: string): string[] {
   result.push(current);
   return result.map((s) => s.trim());
 }
-
-function detectColumns(headers: string[]): { date: number; desc: number; amount: number } | null {
-  const lower = headers.map((h) => h.toLowerCase().trim());
-  let date = -1, desc = -1, amount = -1;
-
-  for (let i = 0; i < lower.length; i++) {
-    if (date === -1 && /date|дата|ամսաթիվ/.test(lower[i])) date = i;
-    if (desc === -1 && /desc|detail|memo|narrat|title|name|payee|merk|descript|описан|նկարագիր|վճարող/.test(lower[i])) desc = i;
-    if (amount === -1 && /amount|sum|value|debit|credit|сумма|գումար/.test(lower[i])) amount = i;
-  }
-
-  if (date === -1 || amount === -1) return null;
-  if (desc === -1) desc = date + 1;
-
-  return { date, desc, amount };
+ 
+interface Columns {
+  date: number;
+  desc: number;
+  amount: number; // -1 if the file has separate debit/credit columns
+  debit: number;  // -1 if absent
+  credit: number; // -1 if absent
 }
-
+ 
+function detectColumns(headers: string[]): Columns | null {
+  const lower = headers.map((h) => h.toLowerCase().trim());
+  let date = -1, desc = -1, amount = -1, debit = -1, credit = -1;
+ 
+  for (let i = 0; i < lower.length; i++) {
+    const h = lower[i];
+    if (date === -1 && /date|дата|ամսաթիվ/.test(h)) date = i;
+    if (desc === -1 && /desc|detail|memo|narrat|title|name|payee|merk|descript|описан|назначен|նկարագիր|վճարող/.test(h)) desc = i;
+    if (debit === -1 && /debit|withdraw|расход|списан|дебет|ծախս/.test(h)) debit = i;
+    if (credit === -1 && /credit|deposit|приход|зачисл|кредит|մուտք/.test(h)) credit = i;
+    if (amount === -1 && /amount|sum|value|сумма|գումար/.test(h)) amount = i;
+  }
+ 
+  if (date === -1) return null;
+  if (amount === -1 && debit === -1 && credit === -1) return null;
+  if (desc === -1) desc = date + 1;
+ 
+  return { date, desc, amount, debit, credit };
+}
+ 
 export function parseBankStatement(text: string, fileName: string): ParseResult {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { rows: [], skipped: 0, fileName };
-
-  const headers = splitCSVLine(lines[0]);
-  const cols = detectColumns(headers);
-
+ 
+  // Banks often put account info above the table, so look for the header row in the first 30 lines.
+  let headerIdx = 0;
+  let cols: Columns | null = null;
+  for (let i = 0; i < Math.min(lines.length, 30); i++) {
+    const found = detectColumns(splitCSVLine(lines[i]));
+    if (found) {
+      cols = found;
+      headerIdx = i;
+      break;
+    }
+  }
+ 
   let rows: ParsedRow[] = [];
   let skipped = 0;
-
+ 
   if (cols) {
-    for (let i = 1; i < lines.length; i++) {
+    for (let i = headerIdx + 1; i < lines.length; i++) {
       const cells = splitCSVLine(lines[i]);
-      const dateStr = cells[cols.date];
+      const date = parseDate(cells[cols.date] ?? '');
       const desc = cells[cols.desc] ?? '';
-      const amountStr = cells[cols.amount];
-
-      const date = parseDate(dateStr);
-      const amount = parseAmount(amountStr);
-
-      if (!date || amount === null || amount === 0) {
+ 
+      if (!date) {
         skipped++;
         continue;
       }
-
-      const isIncome = !amountStr.includes('-') && /deposit|credit|salary|refund|received/i.test(desc);
-      const type: TransactionType = isIncome ? 'income' : 'expense';
+ 
+      let amount: number | null = null;
+      let type: TransactionType = 'expense';
+ 
+      if (cols.amount !== -1) {
+        const amountStr = cells[cols.amount] ?? '';
+        amount = parseAmount(amountStr);
+        const isIncome = !amountStr.includes('-') && /deposit|credit|salary|refund|received/i.test(desc);
+        type = isIncome ? 'income' : 'expense';
+      } else {
+        const debitAmt = cols.debit !== -1 ? parseAmount(cells[cols.debit] ?? '') ?? 0 : 0;
+        const creditAmt = cols.credit !== -1 ? parseAmount(cells[cols.credit] ?? '') ?? 0 : 0;
+        if (creditAmt > 0) {
+          amount = creditAmt;
+          type = 'income';
+        } else if (debitAmt > 0) {
+          amount = debitAmt;
+          type = 'expense';
+        }
+      }
+ 
+      if (amount === null || amount === 0) {
+        skipped++;
+        continue;
+      }
+ 
       const { category, confidence } = matchCategory(desc);
-
       rows.push({ date, description: desc, amount, type, suggestedCategory: category, confidence });
     }
   } else {
+    // Fallback: assume first column is the date and last column is the amount.
     for (const line of lines.slice(1)) {
       const cells = splitCSVLine(line);
       if (cells.length < 3) { skipped++; continue; }
@@ -181,7 +249,7 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
       rows.push({ date, description: desc, amount, type: 'expense', suggestedCategory: category, confidence });
     }
   }
-
+ 
   const seen = new Set<string>();
   rows = rows.filter((r) => {
     const key = `${r.date}|${r.amount}|${r.description}`;
@@ -189,10 +257,10 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
     seen.add(key);
     return true;
   });
-
+ 
   return { rows, skipped, fileName };
 }
-
+ 
 export function rowToTransaction(
   row: ParsedRow,
   overrides?: Partial<Pick<Transaction, 'type' | 'category'>>,
