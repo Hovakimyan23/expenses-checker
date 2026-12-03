@@ -69,7 +69,11 @@ export type TranslationKey =
   | 'incomePlanEnterAvailable' | 'incomePlanEnterDate' | 'incomePlanPastDate'
   | 'incomePlanToday' | 'incomePlanInvalidNumbers'
   | 'forecastTitle' | 'forecastNoData' | 'forecastUntilIncome' | 'forecastPlannedFree'
-  | 'forecastMethod' | 'forecastLowConfidence' | 'forecastExcludedInvalid' | 'forecastDisclaimer';
+  | 'forecastMethod' | 'forecastLowConfidence' | 'forecastExcludedInvalid' | 'forecastDisclaimer'
+  | 'aiTitle' | 'aiConsentTeaser' | 'aiEnable' | 'aiConsentTitle' | 'aiConsentText'
+  | 'aiConsentOptional' | 'aiConsentAccept' | 'aiConsentOn' | 'aiDisable' | 'aiNeedData'
+  | 'aiGet' | 'aiRefresh' | 'aiLoading' | 'aiUnavailable' | 'aiFailed' | 'aiSuggestions'
+  | 'aiDisclaimer' | 'aiRisk_low' | 'aiRisk_medium' | 'aiRisk_high' | 'aiRisk_insufficient_data';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
 
@@ -311,6 +315,27 @@ export const translations: Translations = {
     forecastLowConfidence: 'Few transactions so far — this estimate has low confidence.',
     forecastExcludedInvalid: '{count} invalid records were ignored in the calculation.',
     forecastDisclaimer: 'This is an estimate based on your past spending, not a guarantee.',
+    aiTitle: 'AI explanation & suggestions',
+    aiConsentTeaser: 'Get a plain-language explanation of your plan and forecast from an AI assistant. Turned off by default.',
+    aiEnable: 'Enable AI suggestions',
+    aiConsentTitle: 'Before you enable AI suggestions',
+    aiConsentText: 'If enabled, only aggregated numbers are sent to an external AI service (Anthropic Claude) via a secure server function: your currency, days until next income, available amount, mandatory payments total, reserve, the app-computed daily limit, projected spending by category, budget limits, and how much transaction data backs the forecast. No transaction list, descriptions, names, emails, or account details are ever sent. Data is used only to generate the explanation and is not stored on our servers.',
+    aiConsentOptional: 'This is optional — everything else in Finch works without it. You can turn it off anytime in this section.',
+    aiConsentAccept: 'I agree — enable',
+    aiConsentOn: 'AI suggestions enabled',
+    aiDisable: 'Turn off',
+    aiNeedData: 'Set up the income plan and add some transactions — then AI can explain your numbers.',
+    aiGet: 'Get AI explanation',
+    aiRefresh: 'Refresh advice',
+    aiLoading: 'Getting explanation…',
+    aiUnavailable: 'AI suggestions are not configured yet — the plan and forecast keep working.',
+    aiFailed: 'Could not get an explanation right now. Try again later.',
+    aiSuggestions: 'Options to consider',
+    aiDisclaimer: 'General information, not professional financial advice.',
+    aiRisk_low: 'Low risk',
+    aiRisk_medium: 'Medium risk',
+    aiRisk_high: 'High risk',
+    aiRisk_insufficient_data: 'Not enough data',
   },
   ru: {
     appTagline: 'Учёт расходов',
@@ -549,6 +574,27 @@ export const translations: Translations = {
     forecastLowConfidence: 'Транзакций пока мало — оценка имеет низкую надёжность.',
     forecastExcludedInvalid: '{count} некорректных записей исключены из расчёта.',
     forecastDisclaimer: 'Это оценка на основе прошлых расходов, а не гарантия.',
+    aiTitle: 'ИИ-объяснение и подсказки',
+    aiConsentTeaser: 'Получите простое объяснение вашего плана и прогноза от ИИ-ассистента. По умолчанию выключено.',
+    aiEnable: 'Включить ИИ-подсказки',
+    aiConsentTitle: 'Прежде чем включить ИИ-подсказки',
+    aiConsentText: 'При включении через безопасную серверную функцию во внешний ИИ-сервис (Anthropic Claude) отправляются только агрегированные числа: валюта, дней до дохода, доступная сумма, сумма обязательных платежей, резерв, рассчитанный приложением дневной лимит, прогноз расходов по категориям, лимиты бюджетов и объём данных прогноза. Список транзакций, их описания, имена, email и данные счетов не отправляются. Данные используются только для генерации объяснения и не сохраняются на наших серверах.',
+    aiConsentOptional: 'Это необязательно — всё остальное в Finch работает без этого. Отключить можно в любой момент в этом разделе.',
+    aiConsentAccept: 'Согласен — включить',
+    aiConsentOn: 'ИИ-подсказки включены',
+    aiDisable: 'Отключить',
+    aiNeedData: 'Заполните план доходов и добавьте транзакции — тогда ИИ сможет объяснить ваши цифры.',
+    aiGet: 'Получить ИИ-объяснение',
+    aiRefresh: 'Обновить подсказку',
+    aiLoading: 'Получаем объяснение…',
+    aiUnavailable: 'ИИ-подсказки пока не настроены — план и прогноз продолжают работать.',
+    aiFailed: 'Сейчас не удалось получить объяснение. Попробуйте позже.',
+    aiSuggestions: 'Варианты на рассмотрение',
+    aiDisclaimer: 'Общая информация, а не профессиональная финансовая консультация.',
+    aiRisk_low: 'Низкий риск',
+    aiRisk_medium: 'Средний риск',
+    aiRisk_high: 'Высокий риск',
+    aiRisk_insufficient_data: 'Мало данных',
   },
   hy: {
     appTagline: 'Ծախսումների հաշվառում',
@@ -787,5 +833,26 @@ export const translations: Translations = {
     forecastLowConfidence: 'Գործարքներ դեռ քիչ են — գնահատականն ունի ցածր վստահելիություն։',
     forecastExcludedInvalid: 'Հաշվարկից բացառվել է {count} անվավեր գրառում։',
     forecastDisclaimer: 'Սա գնահատական է ձեր նախորդ ծախսերի հիման վրա, ոչ թե երաշխիք։',
+    aiTitle: 'AI բացատրություն և առաջարկներ',
+    aiConsentTeaser: 'Ստացեք ձեր պլանի և կանխատեսման պարզ բացատրություն AI օգնականից։ Լռելյայն անջատված է։',
+    aiEnable: 'Միացնել AI առաջարկները',
+    aiConsentTitle: 'Նախքան AI առաջարկները միացնելը',
+    aiConsentText: 'Միացնելիս անվտանգ սերվերային ֆունկցիայի միջոցով արտաքին AI ծառայությանը (Anthropic Claude) ուղարկվում են միայն ամփոփ թվեր՝ արժույթը, օրերը մինչև եկամուտը, հասանելի գումարը, պարտադիր վճարումների գումարը, պահուստը, հավելվածի հաշված օրական սահմանը, կանխատեսվող ծախսերն ըստ կատեգորիաների, բյուջեների սահմանները և կանխատեսման տվյալների ծավալը։ Գործարքների ցանկը, նկարագրությունները, անունները, email-ը և հաշիվների տվյալները երբեք չեն ուղարկվում։ Տվյալներն օգտագործվում են միայն բացատրություն ստեղծելու համար և չեն պահվում մեր սերվերներում։',
+    aiConsentOptional: 'Սա կամընտիր է — Finch-ի մյուս ամեն ինչ աշխատում է առանց դրա։ Կարող եք անջատել ցանկացած պահի այս բաժնում։',
+    aiConsentAccept: 'Համաձայն եմ — միացնել',
+    aiConsentOn: 'AI առաջարկները միացված են',
+    aiDisable: 'Անջատել',
+    aiNeedData: 'Լրացրեք եկամտի պլանը և ավելացրեք գործարքներ — այդ ժամանակ AI-ը կկարողանա բացատրել ձեր թվերը։',
+    aiGet: 'Ստանալ AI բացատրություն',
+    aiRefresh: 'Նորացնել խորհուրդը',
+    aiLoading: 'Ստանում ենք բացատրություն…',
+    aiUnavailable: 'AI առաջարկները դեռ կարգավորված չեն — պլանն ու կանխատեսումը շարունակում են աշխատել։',
+    aiFailed: 'Այս պահին բացատրություն ստանալ չհաջողվեց։ Փորձեք ավելի ուշ։',
+    aiSuggestions: 'Քննարկելու տարբերակներ',
+    aiDisclaimer: 'Ընդհանուր տեղեկատվություն է, ոչ թե մասնագիտական ֆինանսական խորհրդատվություն։',
+    aiRisk_low: 'Ցածր ռիսկ',
+    aiRisk_medium: 'Միջին ռիսկ',
+    aiRisk_high: 'Բարձր ռիսկ',
+    aiRisk_insufficient_data: 'Տվյալները բավարար չեն',
   },
 };
