@@ -164,7 +164,7 @@ function detectColumns(headers: string[]): Columns | null {
   for (let i = 0; i < lower.length; i++) {
     const h = lower[i];
     if (date === -1 && /date|дата|ամսաթիվ/.test(h)) date = i;
-    if (desc === -1 && /desc|detail|memo|narrat|title|name|payee|merk|descript|описан|назначен|նկարագիր|վճարող/.test(h)) desc = i;
+    if (desc === -1 && /desc|detail|memo|narrat|title|name|payee|merk|descript|описан|назначен|նկարագր|նկարագիր|վճարող/.test(h)) desc = i;
     if (debit === -1 && /debit|withdraw|расход|списан|дебет|ծախս|ելք/.test(h)) debit = i;
     if (credit === -1 && /credit|deposit|приход|зачисл|кредит|մուտք/.test(h)) credit = i;
     if (amount === -1 && /amount|sum|value|сумма|գումար/.test(h)) amount = i;
@@ -172,8 +172,6 @@ function detectColumns(headers: string[]): Columns | null {
  
   if (date === -1) return null;
   if (amount === -1 && debit === -1 && credit === -1) return null;
-  if (desc === -1) desc = date + 1;
- 
   // A column that says whether the row is a debit or a credit (e.g. "Type", "Тип операции")
   let kind = -1;
   for (let i = 0; i < lower.length; i++) {
@@ -185,6 +183,30 @@ function detectColumns(headers: string[]): Columns | null {
   }
  
   return { date, desc, amount, debit, credit, kind };
+}
+ 
+// If no description header was found, pick the column that holds the most free text.
+function guessDescColumn(lines: string[], from: number, cols: Columns): number {
+  const skip = new Set([cols.date, cols.amount, cols.debit, cols.credit, cols.kind]);
+  const totals = new Map<number, number>();
+  const limit = Math.min(lines.length, from + 200);
+  for (let i = from; i < limit; i++) {
+    const cells = splitCSVLine(lines[i]);
+    if (!parseDate(cells[cols.date] ?? '')) continue;
+    cells.forEach((c, idx) => {
+      if (skip.has(idx) || !c) return;
+      if (/^[\d\s.,+\-−–]*$/.test(c)) return;      // numbers
+      if (/^[A-Za-z]{3}$/.test(c)) return;           // currency codes
+      if (parseDate(c)) return;                      // dates
+      totals.set(idx, (totals.get(idx) ?? 0) + c.length);
+    });
+  }
+  let best = -1;
+  let bestLen = 0;
+  totals.forEach((len, idx) => {
+    if (len > bestLen) { best = idx; bestLen = len; }
+  });
+  return best !== -1 ? best : cols.date + 1;
 }
  
 const NEGATIVE_AMOUNT = /[-−–]\s*\d|\(\s*\d/;
@@ -207,10 +229,12 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
     }
   }
  
-  let rows: ParsedRow[] = [];
+  const rows: ParsedRow[] = [];
   let skipped = 0;
  
   if (cols) {
+    if (cols.desc === -1) cols.desc = guessDescColumn(lines, headerIdx + 1, cols);
+ 
     // If the file uses signed amounts (some negative), then negative = expense and positive = income.
     let signed = false;
     if (cols.amount !== -1) {
@@ -236,7 +260,14 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
       let amount: number | null = null;
       let type: TransactionType = 'expense';
  
-      if (cols.amount !== -1) {
+      const debitAmt = cols.debit !== -1 ? parseAmount(cells[cols.debit] ?? '') ?? 0 : 0;
+      const creditAmt = cols.credit !== -1 ? parseAmount(cells[cols.credit] ?? '') ?? 0 : 0;
+ 
+      if (creditAmt > 0 || debitAmt > 0) {
+        // Separate income/expense columns (e.g. "Մուտք" / "Ելք", "Credit" / "Debit") decide the type.
+        amount = creditAmt > 0 ? creditAmt : debitAmt;
+        type = creditAmt > 0 ? 'income' : 'expense';
+      } else if (cols.amount !== -1) {
         const amountStr = cells[cols.amount] ?? '';
         amount = parseAmount(amountStr);
         const kindStr = cols.kind !== -1 ? (cells[cols.kind] ?? '') : '';
@@ -249,16 +280,6 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
           type = NEGATIVE_AMOUNT.test(amountStr) ? 'expense' : 'income';
         } else {
           type = INCOME_WORDS.test(desc) ? 'income' : 'expense';
-        }
-      } else {
-        const debitAmt = cols.debit !== -1 ? parseAmount(cells[cols.debit] ?? '') ?? 0 : 0;
-        const creditAmt = cols.credit !== -1 ? parseAmount(cells[cols.credit] ?? '') ?? 0 : 0;
-        if (creditAmt > 0) {
-          amount = creditAmt;
-          type = 'income';
-        } else if (debitAmt > 0) {
-          amount = debitAmt;
-          type = 'expense';
         }
       }
  
@@ -284,14 +305,6 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
     }
   }
  
-  const seen = new Set<string>();
-  rows = rows.filter((r) => {
-    const key = `${r.date}|${r.amount}|${r.description}`;
-    if (seen.has(key)) { skipped++; return false; }
-    seen.add(key);
-    return true;
-  });
- 
   return { rows, skipped, fileName };
 }
  
@@ -310,4 +323,3 @@ export function rowToTransaction(
     note: 'Bank statement import',
   };
 }
- 
