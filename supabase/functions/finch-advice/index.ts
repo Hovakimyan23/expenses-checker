@@ -1,6 +1,12 @@
 import { corsHeaders } from "../_shared/cors.ts";
 
-const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-2.0-flash";
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+
+// Simple per-user in-memory rate limiting (per instance, best effort).
+const rateLimits = new Map<string, { count: number; resetAt: number }>();
 
 interface AdvicePayload {
   currency: string;
@@ -72,6 +78,32 @@ function validateAdvice(src: unknown): AdviceResult | null {
   return { summary, riskLevel, observations, suggestions, limitations };
 }
 
+function checkRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const entry = rateLimits.get(userId);
+  if (!entry || entry.resetAt <= now) {
+    rateLimits.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= RATE_LIMIT_MAX;
+}
+
+// The platform already verifies the JWT; this only decodes the `sub` claim
+// so rate limiting can be scoped per user.
+function userIdFromAuthHeader(authHeader: string): string {
+  const token = authHeader.slice("Bearer ".length).trim();
+  const parts = token.split(".");
+  if (parts.length < 2) return "unknown";
+  try {
+    const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const claims = JSON.parse(json) as { sub?: unknown };
+    return typeof claims.sub === "string" && claims.sub ? claims.sub : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -95,11 +127,19 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       return new Response(
         JSON.stringify({ error: "advice_not_configured" }),
         { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    const userId = userIdFromAuthHeader(authHeader);
+    if (!checkRateLimit(userId)) {
+      return new Response(
+        JSON.stringify({ error: "rate_limited" }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
@@ -194,23 +234,26 @@ Deno.serve(async (req: Request) => {
       "Explain this situation to the user. Aggregated data only:\n" +
       JSON.stringify(clean);
 
-    const response = await fetch(ANTHROPIC_API_URL, {
+    const model = Deno.env.get("GEMINI_MODEL")?.trim() || DEFAULT_MODEL;
+    const response = await fetch(`${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5-20250929",
-        max_tokens: 800,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userContent }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userContent }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.4,
+          maxOutputTokens: 800,
+        },
       }),
     });
 
     if (!response.ok) {
-      console.error("Anthropic API error:", response.status);
+      console.error("Gemini API error:", response.status);
       return new Response(
         JSON.stringify({ error: "AI service error" }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -218,10 +261,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const data = await response.json();
-    const content: { type: string; text?: string }[] = data?.content ?? [];
-    const raw = content
-      .filter((c) => c.type === "text" && typeof c.text === "string")
-      .map((c) => c.text as string)
+    const parts: { text?: unknown }[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const raw = parts
+      .filter((p) => typeof p.text === "string")
+      .map((p) => p.text as string)
       .join("\n");
 
     const jsonStr = extractJson(raw);

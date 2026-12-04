@@ -72,7 +72,7 @@ export type TranslationKey =
   | 'forecastMethod' | 'forecastLowConfidence' | 'forecastExcludedInvalid' | 'forecastDisclaimer'
   | 'aiTitle' | 'aiConsentTeaser' | 'aiEnable' | 'aiConsentTitle' | 'aiConsentText'
   | 'aiConsentOptional' | 'aiConsentAccept' | 'aiConsentOn' | 'aiDisable' | 'aiNeedData'
-  | 'aiGet' | 'aiRefresh' | 'aiLoading' | 'aiUnavailable' | 'aiFailed' | 'aiSuggestions'
+  | 'aiGet' | 'aiRefresh' | 'aiLoading' | 'aiUnavailable' | 'aiFailed' | 'aiRateLimited' | 'aiSuggestions'
   | 'aiDisclaimer' | 'aiRisk_low' | 'aiRisk_medium' | 'aiRisk_high' | 'aiRisk_insufficient_data';
 
 type Translations = Record<LanguageCode, Record<TranslationKey, string>>;
@@ -319,7 +319,7 @@ export const translations: Translations = {
     aiConsentTeaser: 'Get a plain-language explanation of your plan and forecast from an AI assistant. Turned off by default.',
     aiEnable: 'Enable AI suggestions',
     aiConsentTitle: 'Before you enable AI suggestions',
-    aiConsentText: 'If enabled, only aggregated numbers are sent to an external AI service (Anthropic Claude) via a secure server function: your currency, days until next income, available amount, mandatory payments total, reserve, the app-computed daily limit, projected spending by category, budget limits, and how much transaction data backs the forecast. No transaction list, descriptions, names, emails, or account details are ever sent. Data is used only to generate the explanation and is not stored on our servers.',
+    aiConsentText: 'If enabled, only aggregated numbers are sent to the external Google Gemini AI service via a secure server function: your currency, days until next income, available amount, mandatory payments total, reserve, the app-computed daily limit, projected spending by category, budget limits, and how much transaction data backs the forecast. No transaction list, descriptions, names, emails, or account details are ever sent. Note: Gemini API free-tier data-processing terms may differ from the paid tier; you can review Google\u2019s current official terms at https://ai.google.dev/gemini-api/terms. This feature is optional \u2014 you can decline or revoke consent at any time.',
     aiConsentOptional: 'This is optional — everything else in Finch works without it. You can turn it off anytime in this section.',
     aiConsentAccept: 'I agree — enable',
     aiConsentOn: 'AI suggestions enabled',
@@ -330,6 +330,7 @@ export const translations: Translations = {
     aiLoading: 'Getting explanation…',
     aiUnavailable: 'AI suggestions are not configured yet — the plan and forecast keep working.',
     aiFailed: 'Could not get an explanation right now. Try again later.',
+    aiRateLimited: 'You are requesting explanations quite often. Please wait a few minutes and try again.',
     aiSuggestions: 'Options to consider',
     aiDisclaimer: 'General information, not professional financial advice.',
     aiRisk_low: 'Low risk',
@@ -578,7 +579,7 @@ export const translations: Translations = {
     aiConsentTeaser: 'Получите простое объяснение вашего плана и прогноза от ИИ-ассистента. По умолчанию выключено.',
     aiEnable: 'Включить ИИ-подсказки',
     aiConsentTitle: 'Прежде чем включить ИИ-подсказки',
-    aiConsentText: 'При включении через безопасную серверную функцию во внешний ИИ-сервис (Anthropic Claude) отправляются только агрегированные числа: валюта, дней до дохода, доступная сумма, сумма обязательных платежей, резерв, рассчитанный приложением дневной лимит, прогноз расходов по категориям, лимиты бюджетов и объём данных прогноза. Список транзакций, их описания, имена, email и данные счетов не отправляются. Данные используются только для генерации объяснения и не сохраняются на наших серверах.',
+    aiConsentText: 'При включении через безопасную серверную функцию во внешний ИИ-сервис Google Gemini отправляются только агрегированные числа: валюта, дней до дохода, доступная сумма, сумма обязательных платежей, резерв, рассчитанный приложением дневной лимит, прогноз расходов по категориям, лимиты бюджетов и объём данных прогноза. Список транзакций, их описания, имена, email и данные счетов не отправляются. Обратите внимание: условия обработки данных в бесплатном тарифе Gemini API могут отличаться от платного; актуальные официальные условия Google можно посмотреть на https://ai.google.dev/gemini-api/terms. Функция необязательна — согласие можно не давать или отозвать в любой момент.',
     aiConsentOptional: 'Это необязательно — всё остальное в Finch работает без этого. Отключить можно в любой момент в этом разделе.',
     aiConsentAccept: 'Согласен — включить',
     aiConsentOn: 'ИИ-подсказки включены',
@@ -589,6 +590,7 @@ export const translations: Translations = {
     aiLoading: 'Получаем объяснение…',
     aiUnavailable: 'ИИ-подсказки пока не настроены — план и прогноз продолжают работать.',
     aiFailed: 'Сейчас не удалось получить объяснение. Попробуйте позже.',
+    aiRateLimited: 'Вы запрашиваете объяснения слишком часто. Подождите несколько минут и попробуйте снова.',
     aiSuggestions: 'Варианты на рассмотрение',
     aiDisclaimer: 'Общая информация, а не профессиональная финансовая консультация.',
     aiRisk_low: 'Низкий риск',
@@ -837,7 +839,7 @@ export const translations: Translations = {
     aiConsentTeaser: 'Ստացեք ձեր պլանի և կանխատեսման պարզ բացատրություն AI օգնականից։ Լռելյայն անջատված է։',
     aiEnable: 'Միացնել AI առաջարկները',
     aiConsentTitle: 'Նախքան AI առաջարկները միացնելը',
-    aiConsentText: 'Միացնելիս անվտանգ սերվերային ֆունկցիայի միջոցով արտաքին AI ծառայությանը (Anthropic Claude) ուղարկվում են միայն ամփոփ թվեր՝ արժույթը, օրերը մինչև եկամուտը, հասանելի գումարը, պարտադիր վճարումների գումարը, պահուստը, հավելվածի հաշված օրական սահմանը, կանխատեսվող ծախսերն ըստ կատեգորիաների, բյուջեների սահմանները և կանխատեսման տվյալների ծավալը։ Գործարքների ցանկը, նկարագրությունները, անունները, email-ը և հաշիվների տվյալները երբեք չեն ուղարկվում։ Տվյալներն օգտագործվում են միայն բացատրություն ստեղծելու համար և չեն պահվում մեր սերվերներում։',
+    aiConsentText: 'Միացնելիս անվտանգ սերվերային ֆունկցիայի միջոցով արտաքին AI ծառայության՝ Google Gemini-ին, ուղարկվում են միայն ամփոփ թվեր՝ արժույթը, օրերը մինչև եկամուտը, հասանելի գումարը, պարտադիր վճարումների գումարը, պահուստը, հավելվածի հաշված օրական սահմանը, կանխատեսվող ծախսերն ըստ կատեգորիաների, բյուջեների սահմանները և կանխատեսման տվյալների ծավալը։ Գործարքների ցանկը, նկարագրությունները, անունները, email-ը և հաշիվների տվյալները երբեք չեն ուղարկվում։ Նշենք, որ Gemini API-ի անվճար մակարդակում տվյալների մշակման պայմանները կարող են տարբեր լինել վճարովի մակարդակից. Google-ի ընթացիկ պաշտոնական պայմանները կարող եք տեսնել https://ai.google.dev/gemini-api/terms հասցեում։ Այս հնարավորությունը կամավոր է՝ կարող եք չհամաձայնվել կամ ցանկացած պահի հետ վերցնել համաձայնությունը։',
     aiConsentOptional: 'Սա կամընտիր է — Finch-ի մյուս ամեն ինչ աշխատում է առանց դրա։ Կարող եք անջատել ցանկացած պահի այս բաժնում։',
     aiConsentAccept: 'Համաձայն եմ — միացնել',
     aiConsentOn: 'AI առաջարկները միացված են',
@@ -848,6 +850,7 @@ export const translations: Translations = {
     aiLoading: 'Ստանում ենք բացատրություն…',
     aiUnavailable: 'AI առաջարկները դեռ կարգավորված չեն — պլանն ու կանխատեսումը շարունակում են աշխատել։',
     aiFailed: 'Այս պահին բացատրություն ստանալ չհաջողվեց։ Փորձեք ավելի ուշ։',
+    aiRateLimited: 'Դուք չափազանց հաճախ եք բացատրություն խնդրում։ Խնդրում ենք մի քանի րոպե սպասել և նորից փորձել։',
     aiSuggestions: 'Քննարկելու տարբերակներ',
     aiDisclaimer: 'Ընդհանուր տեղեկատվություն է, ոչ թե մասնագիտական ֆինանսական խորհրդատվություն։',
     aiRisk_low: 'Ցածր ռիսկ',

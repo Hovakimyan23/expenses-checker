@@ -1,6 +1,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 
-const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-2.0-flash";
 
 interface ParsedBill {
   provider: string | null;
@@ -42,7 +43,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       return new Response(
         JSON.stringify({ error: "parse_not_configured" }),
@@ -87,30 +88,32 @@ Deno.serve(async (req: Request) => {
       "If any field cannot be determined from the text, use null for it. " +
       "Never invent values.";
 
-    const response = await fetch(ANTHROPIC_API_URL, {
+    const model = Deno.env.get("GEMINI_MODEL")?.trim() || DEFAULT_MODEL;
+    const response = await fetch(`${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5-20250929",
-        max_tokens: 500,
-        system: systemPrompt,
-        messages: [
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
           {
             role: "user",
-            content:
-              "Extract the bill details from this text:\n\n" + billText,
+            parts: [{ text: "Extract the bill details from this text:\n\n" + billText }],
           },
         ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0,
+          maxOutputTokens: 500,
+        },
       }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error("Anthropic API error:", response.status, errText);
+      console.error("Gemini API error:", response.status, errText);
       return new Response(
         JSON.stringify({ error: "Failed to analyze bill text" }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -118,10 +121,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const data = await response.json();
-    const content: { type: string; text?: string }[] = data?.content ?? [];
-    const raw = content
-      .filter((c) => c.type === "text" && typeof c.text === "string")
-      .map((c) => c.text as string)
+    const parts: { text?: unknown }[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const raw = parts
+      .filter((p) => typeof p.text === "string")
+      .map((p) => p.text as string)
       .join("\n");
 
     const jsonStr = extractJson(raw);

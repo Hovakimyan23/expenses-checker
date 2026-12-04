@@ -51,7 +51,7 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
   const { t, currency, language, aiConsent, setAiConsent } = useSettings();
   const [showConsent, setShowConsent] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<'unavailable' | 'failed' | null>(null);
+  const [error, setError] = useState<'unavailable' | 'failed' | 'rate_limited' | null>(null);
   const [advice, setAdvice] = useState<AdviceResult | null>(null);
 
   const today = todayISO();
@@ -137,6 +137,11 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
 
       if (response.status === 503) {
         setError('unavailable');
+        setLoading(false);
+        return;
+      }
+      if (response.status === 429) {
+        setError('rate_limited');
         setLoading(false);
         return;
       }
@@ -248,6 +253,12 @@ export function AdviceSection({ transactions }: AdviceSectionProps) {
                 <p className="mb-3 flex items-start gap-1.5 text-sm text-amber-600 dark:text-amber-400">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   {t('aiUnavailable')}
+                </p>
+              )}
+              {error === 'rate_limited' && (
+                <p className="mb-3 flex items-start gap-1.5 text-sm text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  {t('aiRateLimited')}
                 </p>
               )}
               {error === 'failed' && (
