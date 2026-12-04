@@ -1,3 +1,5 @@
+bankImport
+ · TS
 import type { Transaction, CategoryId, TransactionType, PaymentMethod } from '@/types';
 import * as XLSX from 'xlsx';
  
@@ -154,6 +156,7 @@ interface Columns {
   amount: number; // -1 if the file has separate debit/credit columns
   debit: number;  // -1 if absent
   credit: number; // -1 if absent
+  kind: number;   // column that says debit/credit (income/expense), -1 if absent
 }
  
 function detectColumns(headers: string[]): Columns | null {
@@ -164,7 +167,7 @@ function detectColumns(headers: string[]): Columns | null {
     const h = lower[i];
     if (date === -1 && /date|дата|ամսաթիվ/.test(h)) date = i;
     if (desc === -1 && /desc|detail|memo|narrat|title|name|payee|merk|descript|описан|назначен|նկարագիր|վճարող/.test(h)) desc = i;
-    if (debit === -1 && /debit|withdraw|расход|списан|дебет|ծախս/.test(h)) debit = i;
+    if (debit === -1 && /debit|withdraw|расход|списан|дебет|ծախս|ելք/.test(h)) debit = i;
     if (credit === -1 && /credit|deposit|приход|зачисл|кредит|մուտք/.test(h)) credit = i;
     if (amount === -1 && /amount|sum|value|сумма|գումար/.test(h)) amount = i;
   }
@@ -173,8 +176,22 @@ function detectColumns(headers: string[]): Columns | null {
   if (amount === -1 && debit === -1 && credit === -1) return null;
   if (desc === -1) desc = date + 1;
  
-  return { date, desc, amount, debit, credit };
+  // A column that says whether the row is a debit or a credit (e.g. "Type", "Тип операции")
+  let kind = -1;
+  for (let i = 0; i < lower.length; i++) {
+    if (i === date || i === desc || i === amount || i === debit || i === credit) continue;
+    if (/^type$|transaction type|dr\/cr|direction|тип|вид операц|տեսակ/.test(lower[i])) {
+      kind = i;
+      break;
+    }
+  }
+ 
+  return { date, desc, amount, debit, credit, kind };
 }
+ 
+const NEGATIVE_AMOUNT = /[-−–]\s*\d|\(\s*\d/;
+const INCOME_WORDS = /credit|deposit|income|incoming|salary|refund|received|приход|зачисл|кредит|поступлен|зарплат|մուտք|աշխատավարձ/i;
+const EXPENSE_WORDS = /debit|withdraw|expense|outgoing|purchase|расход|списан|дебет|покупк|ելք|ծախս/i;
  
 export function parseBankStatement(text: string, fileName: string): ParseResult {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
@@ -196,6 +213,18 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
   let skipped = 0;
  
   if (cols) {
+    // If the file uses signed amounts (some negative), then negative = expense and positive = income.
+    let signed = false;
+    if (cols.amount !== -1) {
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const c = splitCSVLine(lines[i]);
+        if (NEGATIVE_AMOUNT.test(c[cols.amount] ?? '')) {
+          signed = true;
+          break;
+        }
+      }
+    }
+ 
     for (let i = headerIdx + 1; i < lines.length; i++) {
       const cells = splitCSVLine(lines[i]);
       const date = parseDate(cells[cols.date] ?? '');
@@ -212,8 +241,17 @@ export function parseBankStatement(text: string, fileName: string): ParseResult 
       if (cols.amount !== -1) {
         const amountStr = cells[cols.amount] ?? '';
         amount = parseAmount(amountStr);
-        const isIncome = !amountStr.includes('-') && /deposit|credit|salary|refund|received/i.test(desc);
-        type = isIncome ? 'income' : 'expense';
+        const kindStr = cols.kind !== -1 ? (cells[cols.kind] ?? '') : '';
+ 
+        if (kindStr && EXPENSE_WORDS.test(kindStr)) {
+          type = 'expense';
+        } else if (kindStr && INCOME_WORDS.test(kindStr)) {
+          type = 'income';
+        } else if (signed) {
+          type = NEGATIVE_AMOUNT.test(amountStr) ? 'expense' : 'income';
+        } else {
+          type = INCOME_WORDS.test(desc) ? 'income' : 'expense';
+        }
       } else {
         const debitAmt = cols.debit !== -1 ? parseAmount(cells[cols.debit] ?? '') ?? 0 : 0;
         const creditAmt = cols.credit !== -1 ? parseAmount(cells[cols.credit] ?? '') ?? 0 : 0;
@@ -274,3 +312,4 @@ export function rowToTransaction(
     note: 'Bank statement import',
   };
 }
+ 
