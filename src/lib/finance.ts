@@ -1,4 +1,4 @@
-import type { Transaction } from '@/types';
+import type { Budget, CategoryId, Transaction } from '@/types';
 
 export interface PlannedPayment {
   id: string;
@@ -55,13 +55,6 @@ export function validatePayment(p: { name: string; amount: string; date: string 
     return { valid: false, error: 'invalidDate' };
   }
   return { valid: true };
-}
-
-function parseAmount(raw: string): number | null {
-  if (!raw.trim()) return null;
-  const n = Number(raw);
-  if (!isFinite(n) || n < 0) return null;
-  return n;
 }
 
 export function daysUntil(fromISO: string, toISO: string): number {
@@ -232,5 +225,260 @@ export function forecastSpending(
     projectedTotal,
     categories,
     confidence,
+  };
+}
+
+// ---------- Local spending history analysis ----------
+
+export type SpendingCadence = 'weekly' | 'biweekly' | 'monthly';
+export type AnalysisConfidence = 'medium' | 'high';
+
+export interface SpendingTrendAlert {
+  category: CategoryId;
+  recent7DaySpend: number;
+  baselineWeeklyAverage: number;
+  increaseAmount: number;
+  increasePercent: number;
+}
+
+export interface BudgetOverrunProjection {
+  category: CategoryId;
+  spentThisMonth: number;
+  budgetLimit: number;
+  projectedMonthEnd: number;
+  projectedOverBy: number;
+  confidence: AnalysisConfidence;
+}
+
+export interface RecurringExpenseCandidate {
+  title: string;
+  category: CategoryId;
+  averageAmount: number;
+  cadence: SpendingCadence;
+  occurrences: number;
+  confidence: AnalysisConfidence;
+}
+
+export interface SpendingAnalysisOptions {
+  /** Minimum relative increase required for a category trend alert. Defaults to 25%. */
+  minimumIncreasePercent?: number;
+  /** Optional currency-specific absolute threshold. */
+  minimumAbsoluteIncrease?: number;
+}
+
+export interface SpendingAnalysisResult {
+  trendAlerts: SpendingTrendAlert[];
+  budgetProjections: BudgetOverrunProjection[];
+  recurringCandidates: RecurringExpenseCandidate[];
+  /** True until all four baseline weeks contain at least one logged expense. */
+  insufficientTrendHistory: boolean;
+  observedBaselineWeeks: number;
+  expensesAnalyzed: number;
+  invalidExpensesExcluded: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BASELINE_WEEKS = 4;
+const RECURRING_LOOKBACK_DAYS = 180;
+
+function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
+function utcDayNumber(value: string): number {
+  return Date.parse(`${value}T00:00:00.000Z`) / DAY_MS;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+function normalizeExpenseTitle(title: string): string {
+  return title
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Analyze expense history entirely in memory. No data is sent to a server.
+ * Recent category spending is compared with four preceding, fully observed
+ * weeks. A week is considered observed when at least one valid expense exists
+ * in any category; a category with no spending in an observed week contributes
+ * zero to that category's baseline.
+ */
+export function analyzeSpendingHistory(
+  transactions: Transaction[],
+  budgets: Budget[],
+  todayISO: string,
+  options: SpendingAnalysisOptions = {},
+): SpendingAnalysisResult {
+  const empty: SpendingAnalysisResult = {
+    trendAlerts: [],
+    budgetProjections: [],
+    recurringCandidates: [],
+    insufficientTrendHistory: true,
+    observedBaselineWeeks: 0,
+    expensesAnalyzed: 0,
+    invalidExpensesExcluded: 0,
+  };
+  if (!isValidISODate(todayISO)) return empty;
+
+  const todayDay = utcDayNumber(todayISO);
+  const expenses: Transaction[] = [];
+  let invalidExpensesExcluded = 0;
+
+  for (const tx of transactions) {
+    if (tx.type !== 'expense' || tx.status === 'rejected') continue;
+    const valid =
+      Number.isFinite(tx.amount) && tx.amount > 0 &&
+      typeof tx.category === 'string' && tx.category.length > 0 &&
+      typeof tx.title === 'string' && isValidISODate(tx.date);
+    if (!valid) {
+      invalidExpensesExcluded++;
+      continue;
+    }
+    if (tx.date <= todayISO && todayDay - utcDayNumber(tx.date) <= RECURRING_LOOKBACK_DAYS) {
+      expenses.push(tx);
+    }
+  }
+
+  // Recent 7-day category spend versus the four complete weeks immediately
+  // before it. Do not report a trend when any baseline week lacks records.
+  const observedWeekIndexes = new Set<number>();
+  const baselineTotals = new Map<CategoryId, number>();
+  const recentTotals = new Map<CategoryId, number>();
+  const categoryIds = new Set<CategoryId>();
+
+  for (const tx of expenses) {
+    const ageDays = todayDay - utcDayNumber(tx.date);
+    if (ageDays >= 0 && ageDays <= 6) {
+      recentTotals.set(tx.category, (recentTotals.get(tx.category) ?? 0) + tx.amount);
+      categoryIds.add(tx.category);
+    } else if (ageDays >= 7 && ageDays <= 34) {
+      const weekIndex = Math.floor((ageDays - 7) / 7);
+      observedWeekIndexes.add(weekIndex);
+      baselineTotals.set(tx.category, (baselineTotals.get(tx.category) ?? 0) + tx.amount);
+      categoryIds.add(tx.category);
+    }
+  }
+
+  const observedBaselineWeeks = observedWeekIndexes.size;
+  const trendAlerts: SpendingTrendAlert[] = [];
+  if (observedBaselineWeeks === BASELINE_WEEKS) {
+    const minPercent = options.minimumIncreasePercent ?? 25;
+    const configuredMinAmount = Math.max(0, options.minimumAbsoluteIncrease ?? 0);
+
+    for (const category of categoryIds) {
+      const baselineWeeklyAverage = (baselineTotals.get(category) ?? 0) / BASELINE_WEEKS;
+      const recent7DaySpend = recentTotals.get(category) ?? 0;
+      if (baselineWeeklyAverage <= 0 || recent7DaySpend <= baselineWeeklyAverage) continue;
+
+      const increaseAmount = recent7DaySpend - baselineWeeklyAverage;
+      const increasePercent = (increaseAmount / baselineWeeklyAverage) * 100;
+      // The relative threshold avoids tiny fluctuations; the adaptive amount
+      // floor filters negligible changes across currencies of different scales.
+      const minimumAmount = Math.max(configuredMinAmount, 1, baselineWeeklyAverage * 0.1);
+      if (increasePercent >= minPercent && increaseAmount >= minimumAmount) {
+        trendAlerts.push({
+          category,
+          recent7DaySpend,
+          baselineWeeklyAverage,
+          increaseAmount,
+          increasePercent,
+        });
+      }
+    }
+  }
+  trendAlerts.sort((a, b) => b.increasePercent - a.increasePercent);
+
+  // Linear month-end budget projection. Suppress projections during the first
+  // six days of the month, when a small number of days makes the pace noisy.
+  const [year, month, dayOfMonth] = todayISO.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const budgetProjections: BudgetOverrunProjection[] = [];
+  if (dayOfMonth >= 7) {
+    const monthPrefix = todayISO.slice(0, 7);
+    for (const budget of budgets) {
+      if (!Number.isFinite(budget.limit) || budget.limit <= 0) continue;
+      const spentThisMonth = expenses
+        .filter((tx) => tx.category === budget.category && tx.date.startsWith(monthPrefix))
+        .reduce((sum, tx) => sum + tx.amount, 0);
+      if (spentThisMonth <= 0) continue;
+
+      const projectedMonthEnd = (spentThisMonth / dayOfMonth) * daysInMonth;
+      const projectedOverBy = projectedMonthEnd - budget.limit;
+      const meaningfulOverrun = Math.max(1, budget.limit * 0.05);
+      if (projectedOverBy >= meaningfulOverrun) {
+        budgetProjections.push({
+          category: budget.category,
+          spentThisMonth,
+          budgetLimit: budget.limit,
+          projectedMonthEnd,
+          projectedOverBy,
+          confidence: dayOfMonth >= 21 ? 'high' : 'medium',
+        });
+      }
+    }
+  }
+  budgetProjections.sort((a, b) => b.projectedOverBy - a.projectedOverBy);
+
+  // Candidate recurring charges are detected by normalized exact titles,
+  // stable amounts, and consistent weekly, biweekly, or monthly intervals.
+  const recurringGroups = new Map<string, Transaction[]>();
+  for (const tx of expenses) {
+    const normalizedTitle = normalizeExpenseTitle(tx.title);
+    if (!normalizedTitle) continue;
+    const key = `${tx.category}:${normalizedTitle}`;
+    const group = recurringGroups.get(key) ?? [];
+    group.push(tx);
+    recurringGroups.set(key, group);
+  }
+
+  const cadenceRanges: { cadence: SpendingCadence; min: number; max: number }[] = [
+    { cadence: 'weekly', min: 6, max: 8 },
+    { cadence: 'biweekly', min: 13, max: 15 },
+    { cadence: 'monthly', min: 25, max: 35 },
+  ];
+  const recurringCandidates: RecurringExpenseCandidate[] = [];
+
+  for (const group of recurringGroups.values()) {
+    if (group.length < 3) continue;
+    const ordered = [...group].sort((a, b) => a.date.localeCompare(b.date));
+    const amounts = ordered.map((tx) => tx.amount);
+    const medianAmount = median(amounts);
+    if (medianAmount <= 0 || Math.max(...amounts) - Math.min(...amounts) > Math.max(1, medianAmount * 0.1)) continue;
+
+    const gaps = ordered.slice(1).map((tx, index) => utcDayNumber(tx.date) - utcDayNumber(ordered[index].date));
+    const cadence = cadenceRanges.find((range) => gaps.every((gap) => gap >= range.min && gap <= range.max));
+    if (!cadence) continue;
+
+    recurringCandidates.push({
+      title: ordered[ordered.length - 1].title.trim().slice(0, 80),
+      category: ordered[ordered.length - 1].category,
+      averageAmount: amounts.reduce((sum, amount) => sum + amount, 0) / amounts.length,
+      cadence: cadence.cadence,
+      occurrences: ordered.length,
+      confidence: ordered.length >= 4 ? 'high' : 'medium',
+    });
+  }
+  recurringCandidates.sort((a, b) => b.occurrences - a.occurrences);
+
+  return {
+    trendAlerts,
+    budgetProjections,
+    recurringCandidates,
+    insufficientTrendHistory: observedBaselineWeeks < BASELINE_WEEKS,
+    observedBaselineWeeks,
+    expensesAnalyzed: expenses.length,
+    invalidExpensesExcluded,
   };
 }
